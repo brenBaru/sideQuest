@@ -1,11 +1,15 @@
 // ============================================================
-//  roomService - toda la conversación con Firebase en un solo lugar.
+//  SIDEQUEST - roomService (lógica de sala + La Trama)
+//  UBICACIÓN EN EL PROYECTO:  src/lib/roomService.js
+// ============================================================
+//  Toda la conversación con Firebase en un solo lugar.
 //  Los componentes NO hablan con Firestore directamente: usan esto.
 // ============================================================
 import {
   doc,
   setDoc,
   getDoc,
+  getDocs,
   updateDoc,
   onSnapshot,
   collection,
@@ -21,6 +25,7 @@ import { drawSidequests, drawOne } from '../data/sidequests.js';
 import { makeRoomCode, makeId, avatarFor, colorFor } from './helpers.js';
 
 const ACTIVE_QUESTS = 3;
+const ALLY_BONUS = 1; // prestigio que gana un jugador cuando su aliado completa algo
 
 // -------------------- Referencias --------------------
 const roomRef = (code) => doc(db, 'rooms', code);
@@ -69,6 +74,10 @@ export async function joinRoom({ code, name, avatar, isHost = false }) {
     avatar: avatar || avatarFor(index),
     color: colorFor(index),
     completed: 0,
+    allyBonus: 0, // prestigio recibido gracias a su aliado secreto
+    // La Trama se asigna al iniciar (allyId, rivalId).
+    allyId: null,
+    rivalId: null,
     // En el lobby todavía no repartimos misiones; se reparten al iniciar.
     sidequests: [],
     joinedAt: serverTimestamp(),
@@ -83,24 +92,43 @@ export async function updateAvatar(code, playerId, avatar) {
   await updateDoc(playerRef(code, playerId), { avatar });
 }
 
-// -------------------- Iniciar la partida --------------------
-// Reparte 3 sidequests a cada jugador y pasa la sala a "playing".
+// -------------------- Iniciar la partida + armar La Trama --------------------
+// Reparte 3 sidequests a cada jugador, asigna aliado/rival ocultos
+// (anillo secreto) y pasa la sala a "playing".
 export async function startGame(code) {
   const players = await getPlayersOnce(code);
+  const n = players.length;
+
+  // Mezclamos para que el anillo sea impredecible.
+  const shuffled = [...players].sort(() => Math.random() - 0.5);
+
   await Promise.all(
-    players.map((p) =>
-      updateDoc(playerRef(code, p.id), {
+    shuffled.map((p, i) => {
+      // allyId = de quién ME beneficio (cuando ESE complete, yo gano +1).
+      const allyId = shuffled[(i + 1) % n].id;
+      // rivalId = a quién quiero superar (distinto del aliado y de mí).
+      const rivalId = shuffled[(i + 2) % n].id;
+      return updateDoc(playerRef(code, p.id), {
         sidequests: drawSidequests(ACTIVE_QUESTS),
-      })
-    )
+        allyId,
+        rivalId,
+        allyBonus: 0,
+      });
+    })
   );
-  await updateDoc(roomRef(code), { status: 'playing', startedAt: serverTimestamp() });
+
+  await updateDoc(roomRef(code), {
+    status: 'playing',
+    startedAt: serverTimestamp(),
+    tramaEnabled: n >= 3, // La Trama necesita al menos 3 jugadores
+  });
 }
 
 // -------------------- Completar (modo confianza) --------------------
 // Aplica prestigio, saca la misión cumplida y roba una nueva. Atómico.
+// Devuelve true si efectivamente se completó (para disparar el bonus de aliado).
 export async function completeSidequest(code, playerId, questId) {
-  await runTransaction(db, async (tx) => {
+  const didComplete = await runTransaction(db, async (tx) => {
     const ref = playerRef(code, playerId);
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error('Jugador no encontrado.');
@@ -108,7 +136,7 @@ export async function completeSidequest(code, playerId, questId) {
     const data = snap.data();
     const quests = data.sidequests || [];
     const quest = quests.find((q) => q.id === questId);
-    if (!quest) return; // ya no la tiene (evita doble click)
+    if (!quest) return false; // ya no la tiene (evita doble click)
 
     const remaining = quests.filter((q) => q.id !== questId);
     const excludeIds = remaining.map((q) => q.id);
@@ -119,7 +147,31 @@ export async function completeSidequest(code, playerId, questId) {
       completed: (data.completed || 0) + 1,
       sidequests: [...remaining, fresh],
     });
+    return true;
   });
+
+  // Si se completó, el/los aliado(s) de este jugador reciben su bonus secreto.
+  if (didComplete) await applyAllyBonus(code, playerId);
+  return didComplete;
+}
+
+// Reparte el bonus de aliado: cualquiera cuyo allyId sea el que completó, gana +1.
+async function applyAllyBonus(code, completerId) {
+  try {
+    const q = query(playersCol(code), where('allyId', '==', completerId));
+    const snap = await getDocs(q);
+    await Promise.all(
+      snap.docs.map((d) => {
+        const data = d.data();
+        return updateDoc(d.ref, {
+          prestige: (data.prestige || 0) + ALLY_BONUS,
+          allyBonus: (data.allyBonus || 0) + ALLY_BONUS,
+        });
+      })
+    );
+  } catch {
+    // El bonus de aliado es "extra": si algo falla, no rompemos la jugada principal.
+  }
 }
 
 // -------------------- Descartar y robar otra --------------------
@@ -152,7 +204,7 @@ export async function requestWitness(code, requester, witness, quest) {
   });
 }
 
-// 2a) El testigo confirma -> completa la misión y borra el pending.
+// 2a) El testigo confirma -> completa la misión (y su bonus de aliado) y borra el pending.
 export async function confirmWitness(code, pending) {
   await completeSidequest(code, pending.requesterId, pending.questId);
   await deleteDoc(doc(db, 'rooms', code, 'pending', pending.id));
@@ -200,10 +252,6 @@ export function subscribePendingByMe(code, myId, cb) {
 
 // -------------------- Helper interno --------------------
 async function getPlayersOnce(code) {
-  return new Promise((resolve) => {
-    const unsub = onSnapshot(playersCol(code), (snap) => {
-      unsub();
-      resolve(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
-    });
-  });
+  const snap = await getDocs(playersCol(code));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
