@@ -16,7 +16,9 @@ export function makeId(len = 8) {
 
 // Avatares simpáticos para identificar jugadores de un vistazo.
 const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦉', '🐢', '🦁', '🐝', '🦖', '🐧', '🦩', '🐳', '🦇', '🐨'];
-const COLORS = ['#ff8906', '#e53170', '#7f5af0', '#2cb67d', '#f25f4c', '#3da9fc', '#f9bc60', '#8bd3dd'];
+
+// Paleta cálida (bordó / carmesí / brasa / dorado) para que combine con el tema.
+const COLORS = ['#c1122f', '#e11d3a', '#8e1d2d', '#6a0f1f', '#ff5a4d', '#d4a24e', '#a52846', '#ff8f86'];
 
 export function avatarFor(index) {
   return AVATARS[index % AVATARS.length];
