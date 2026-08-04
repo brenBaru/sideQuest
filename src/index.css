@@ -322,6 +322,42 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 /* -------- Host footer -------- */
 .host-footer { margin-top: auto; text-align: center; padding-top: 8px; }
 
+/* -------- Banner de La Trama (inicio de partida) -------- */
+.trama-banner {
+  display: flex; align-items: center; gap: 12px;
+  border-color: var(--wine);
+  background: linear-gradient(180deg, #2a1220, var(--card));
+}
+.trama-banner-emoji { font-size: 30px; }
+.trama-banner-body { flex: 1; }
+.trama-banner-body strong { color: var(--gold); }
+
+/* -------- Toast (aviso de punto de aliado) -------- */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  transform: translateX(-50%);
+  max-width: 440px;
+  width: calc(100% - 32px);
+  z-index: 60;
+  background: linear-gradient(180deg, var(--wine), var(--bordo-2));
+  border: 1px solid var(--gold);
+  color: var(--text);
+  padding: 13px 16px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 12px 30px rgba(0,0,0,.55);
+  cursor: pointer;
+  animation: toast-in .35s ease;
+}
+@keyframes toast-in {
+  from { transform: translate(-50%, 20px); opacity: 0; }
+  to   { transform: translate(-50%, 0); opacity: 1; }
+}
+
 /* -------- Resultados -------- */
 .results { display: flex; flex-direction: column; gap: 16px; text-align: center; }
 .winner-card {
