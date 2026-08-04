@@ -29,7 +29,7 @@ const playerRef = (code, pid) => doc(db, 'rooms', code, 'players', pid);
 const pendingCol = (code) => collection(db, 'rooms', code, 'pending');
 
 // -------------------- Crear sala --------------------
-export async function createRoom({ hostName, validationMode }) {
+export async function createRoom({ hostName, hostAvatar, validationMode }) {
   // Buscamos un código libre (reintenta si por casualidad ya existe).
   let code = makeRoomCode();
   for (let i = 0; i < 5; i++) {
@@ -45,12 +45,12 @@ export async function createRoom({ hostName, validationMode }) {
     playerCount: 0,
   });
 
-  const { playerId } = await joinRoom({ code, name: hostName, isHost: true });
+  const { playerId } = await joinRoom({ code, name: hostName, avatar: hostAvatar, isHost: true });
   return { code, playerId };
 }
 
 // -------------------- Unirse a sala --------------------
-export async function joinRoom({ code, name, isHost = false }) {
+export async function joinRoom({ code, name, avatar, isHost = false }) {
   code = code.toUpperCase().trim();
   const rSnap = await getDoc(roomRef(code));
   if (!rSnap.exists()) throw new Error('No existe una sala con ese código.');
@@ -65,7 +65,8 @@ export async function joinRoom({ code, name, isHost = false }) {
     name: name.trim() || `Jugador ${index + 1}`,
     isHost,
     prestige: 0,
-    avatar: avatarFor(index),
+    // Si el jugador eligió un avatar, lo usamos; si no, uno por defecto.
+    avatar: avatar || avatarFor(index),
     color: colorFor(index),
     completed: 0,
     // En el lobby todavía no repartimos misiones; se reparten al iniciar.
@@ -75,6 +76,11 @@ export async function joinRoom({ code, name, isHost = false }) {
 
   await updateDoc(roomRef(code), { playerCount: index + 1 });
   return { playerId };
+}
+
+// -------------------- Cambiar avatar (desde el lobby) --------------------
+export async function updateAvatar(code, playerId, avatar) {
+  await updateDoc(playerRef(code, playerId), { avatar });
 }
 
 // -------------------- Iniciar la partida --------------------

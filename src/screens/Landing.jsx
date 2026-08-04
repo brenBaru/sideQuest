@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { createRoom, joinRoom } from '../lib/roomService.js';
+import { AVATARS } from '../lib/helpers.js';
 
 export default function Landing({ onJoined }) {
   const [mode, setMode] = useState(null); // null | 'create' | 'join'
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [avatar, setAvatar] = useState(AVATARS[0]); // avatar elegido
   const [validationMode, setValidationMode] = useState('trust');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -14,7 +16,11 @@ export default function Landing({ onJoined }) {
     setBusy(true);
     setError('');
     try {
-      const { code: newCode, playerId } = await createRoom({ hostName: name, validationMode });
+      const { code: newCode, playerId } = await createRoom({
+        hostName: name,
+        hostAvatar: avatar,
+        validationMode,
+      });
       onJoined({ code: newCode, playerId, name: name.trim() });
     } catch (e) {
       setError(e.message || 'Algo salió mal.');
@@ -28,13 +34,35 @@ export default function Landing({ onJoined }) {
     setBusy(true);
     setError('');
     try {
-      const { playerId } = await joinRoom({ code, name });
+      const { playerId } = await joinRoom({ code, name, avatar });
       onJoined({ code: code.toUpperCase().trim(), playerId, name: name.trim() });
     } catch (e) {
       setError(e.message || 'No se pudo unir.');
       setBusy(false);
     }
   }
+
+  // Bloque reutilizable: elegir personaje.
+  const AvatarPicker = (
+    <div className="field">
+      <span>Elegí tu personaje</span>
+      <div className="avatar-preview">
+        <span className="avatar-current">{avatar}</span>
+      </div>
+      <div className="avatar-picker">
+        {AVATARS.map((a) => (
+          <button
+            key={a}
+            type="button"
+            className={`avatar-option ${a === avatar ? 'on' : ''}`}
+            onClick={() => setAvatar(a)}
+          >
+            {a}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   return (
     <div className="screen center">
@@ -66,6 +94,8 @@ export default function Landing({ onJoined }) {
               autoFocus
             />
           </label>
+
+          {AvatarPicker}
 
           <div className="field">
             <span>¿Cómo se validan las sidequests?</span>
@@ -112,6 +142,9 @@ export default function Landing({ onJoined }) {
               autoFocus
             />
           </label>
+
+          {AvatarPicker}
+
           <label className="field">
             <span>Código de sala</span>
             <input

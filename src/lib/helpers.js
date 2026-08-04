@@ -14,10 +14,16 @@ export function makeId(len = 8) {
   return Math.random().toString(36).slice(2, 2 + len);
 }
 
-// Avatares simpáticos para identificar jugadores de un vistazo.
-const AVATARS = ['🦊', '🐼', '🐸', '🦄', '🐙', '🦉', '🐢', '🦁', '🐝', '🦖', '🐧', '🦩', '🐳', '🦇', '🐨'];
+// Catálogo de avatares para que cada jugador ELIJA el suyo.
+// Mezcla de bichos, caras y cositas "nerd/geek" para dar personalidad.
+export const AVATARS = [
+  '🦊', '🐼', '🐸', '🦄', '🐙', '🦉', '🐢', '🦁',
+  '🐝', '🦖', '🐧', '🦩', '🐳', '🦇', '🐨', '🐺',
+  '👑', '🎲', '🃏', '⚔️', '🛡️', '🔮', '💀', '👾',
+  '🐲', '🦂', '🍷', '🔥', '⭐', '🎭', '🧙', '🥷',
+];
 
-// Paleta cálida (bordó / carmesí / brasa / dorado) para que combine con el tema.
+// Colores cálidos (bordó / carmesí / brasa / dorado) para el borde del avatar.
 const COLORS = ['#c1122f', '#e11d3a', '#8e1d2d', '#6a0f1f', '#ff5a4d', '#d4a24e', '#a52846', '#ff8f86'];
 
 export function avatarFor(index) {
