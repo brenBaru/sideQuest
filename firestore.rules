@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Reglas simples para una game night entre amigos (sin login).
+// Cualquiera con el código de sala puede leer/escribir esa sala.
+// Para un evento privado entre conocidos alcanza; si querés más
+// seguridad, luego sumamos Firebase Auth anónimo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rooms/{code} {
+      allow read, write: if true;
+
+      match /players/{playerId} {
+        allow read, write: if true;
+      }
+
+      match /pending/{pendingId} {
+        allow read, write: if true;
+      }
+    }
+  }
+}
