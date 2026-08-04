@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - roomService (lógica de sala + La Trama)
+//  SIDEQUEST - roomService (sala + La Trama + misiones custom)
 //  UBICACIÓN EN EL PROYECTO:  src/lib/roomService.js
 // ============================================================
 //  Toda la conversación con Firebase en un solo lugar.
@@ -18,6 +18,8 @@ import {
   query,
   where,
   runTransaction,
+  arrayUnion,
+  arrayRemove,
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
@@ -48,6 +50,7 @@ export async function createRoom({ hostName, hostAvatar, validationMode }) {
     validationMode: validationMode || 'trust', // 'trust' | 'witness'
     createdAt: serverTimestamp(),
     playerCount: 0,
+    customQuests: [], // misiones creadas por los jugadores en el lobby
   });
 
   const { playerId } = await joinRoom({ code, name: hostName, avatar: hostAvatar, isHost: true });
@@ -92,10 +95,37 @@ export async function updateAvatar(code, playerId, avatar) {
   await updateDoc(playerRef(code, playerId), { avatar });
 }
 
+// ==================== MISIONES PERSONALIZADAS (custom) ====================
+// Cualquier jugador puede agregar una sidequest desde el lobby.
+// Se guardan en el documento de la sala (room.customQuests) y se
+// mezclan con las 72 base cuando arranca la partida.
+export async function addCustomQuest(code, { text, tag, reward, authorName }) {
+  const clean = (text || '').trim();
+  if (!clean) throw new Error('Escribí el texto de la misión.');
+
+  const quest = {
+    id: 'cust_' + makeId(6),
+    text: clean,
+    tag: tag || 'social',
+    reward: Number(reward) || 1,
+    custom: true,
+    authorName: authorName || 'Anónimo',
+  };
+  await updateDoc(roomRef(code), { customQuests: arrayUnion(quest) });
+  return quest;
+}
+
+// Quitar una misión personalizada (se pasa el objeto exacto).
+export async function removeCustomQuest(code, quest) {
+  await updateDoc(roomRef(code), { customQuests: arrayRemove(quest) });
+}
+
 // -------------------- Iniciar la partida + armar La Trama --------------------
-// Reparte 3 sidequests a cada jugador, asigna aliado/rival ocultos
-// (anillo secreto) y pasa la sala a "playing".
+// Reparte 3 sidequests a cada jugador (mezclando las custom de la sala),
+// asigna aliado/rival ocultos (anillo secreto) y pasa la sala a "playing".
 export async function startGame(code) {
+  const room = await getRoomOnce(code);
+  const extraPool = room?.customQuests || [];
   const players = await getPlayersOnce(code);
   const n = players.length;
 
@@ -109,7 +139,7 @@ export async function startGame(code) {
       // rivalId = a quién quiero superar (distinto del aliado y de mí).
       const rivalId = shuffled[(i + 2) % n].id;
       return updateDoc(playerRef(code, p.id), {
-        sidequests: drawSidequests(ACTIVE_QUESTS),
+        sidequests: drawSidequests(ACTIVE_QUESTS, [], extraPool),
         allyId,
         rivalId,
         allyBonus: 0,
@@ -129,6 +159,11 @@ export async function startGame(code) {
 // Devuelve true si efectivamente se completó (para disparar el bonus de aliado).
 export async function completeSidequest(code, playerId, questId) {
   const didComplete = await runTransaction(db, async (tx) => {
+    // Leemos primero (las lecturas van antes que las escrituras en una transacción).
+    const rRef = roomRef(code);
+    const roomSnap = await tx.get(rRef);
+    const extraPool = roomSnap.exists() ? roomSnap.data().customQuests || [] : [];
+
     const ref = playerRef(code, playerId);
     const snap = await tx.get(ref);
     if (!snap.exists()) throw new Error('Jugador no encontrado.');
@@ -140,7 +175,7 @@ export async function completeSidequest(code, playerId, questId) {
 
     const remaining = quests.filter((q) => q.id !== questId);
     const excludeIds = remaining.map((q) => q.id);
-    const fresh = drawOne(excludeIds);
+    const fresh = drawOne(excludeIds, extraPool);
 
     tx.update(ref, {
       prestige: (data.prestige || 0) + (quest.reward || 1),
@@ -177,6 +212,9 @@ async function applyAllyBonus(code, completerId) {
 // -------------------- Descartar y robar otra --------------------
 export async function swapSidequest(code, playerId, questId) {
   await runTransaction(db, async (tx) => {
+    const roomSnap = await tx.get(roomRef(code));
+    const extraPool = roomSnap.exists() ? roomSnap.data().customQuests || [] : [];
+
     const ref = playerRef(code, playerId);
     const snap = await tx.get(ref);
     if (!snap.exists()) return;
@@ -184,7 +222,7 @@ export async function swapSidequest(code, playerId, questId) {
     const quests = data.sidequests || [];
     if (!quests.find((q) => q.id === questId)) return;
     const remaining = quests.filter((q) => q.id !== questId);
-    const fresh = drawOne(remaining.map((q) => q.id));
+    const fresh = drawOne(remaining.map((q) => q.id), extraPool);
     tx.update(ref, { sidequests: [...remaining, fresh] });
   });
 }
@@ -250,8 +288,13 @@ export function subscribePendingByMe(code, myId, cb) {
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
 }
 
-// -------------------- Helper interno --------------------
+// -------------------- Helpers internos --------------------
 async function getPlayersOnce(code) {
   const snap = await getDocs(playersCol(code));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+async function getRoomOnce(code) {
+  const snap = await getDoc(roomRef(code));
+  return snap.exists() ? snap.data() : null;
 }

@@ -1,20 +1,59 @@
+// ============================================================
+//  SIDEQUEST - Lobby (sala de espera + carga de misiones custom)
+//  UBICACIÓN EN EL PROYECTO:  src/screens/Lobby.jsx
+// ============================================================
 import { useEffect, useState } from 'react';
-import { subscribePlayers, startGame } from '../lib/roomService.js';
+import {
+  subscribePlayers,
+  startGame,
+  addCustomQuest,
+  removeCustomQuest,
+} from '../lib/roomService.js';
+import { TAGS } from '../data/sidequests.js';
 
 export default function Lobby({ session, room, onLeave }) {
   const [players, setPlayers] = useState([]);
   const [busy, setBusy] = useState(false);
+
+  // Estado del formulario de misión personalizada.
+  const [text, setText] = useState('');
+  const [tag, setTag] = useState('social');
+  const [reward, setReward] = useState(2);
+  const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => subscribePlayers(session.code, setPlayers), [session.code]);
 
   const me = players.find((p) => p.id === session.playerId);
   const isHost = me?.isHost;
   const canStart = players.length >= 3; // mínimo razonable para probar
+  const customQuests = room?.customQuests || [];
 
   async function handleStart() {
     setBusy(true);
     await startGame(session.code);
     // La transición de pantalla la maneja App al ver status = 'playing'.
+  }
+
+  async function handleAdd() {
+    if (!text.trim()) return setError('Escribí el texto de la misión.');
+    setAdding(true);
+    setError('');
+    try {
+      await addCustomQuest(session.code, {
+        text,
+        tag,
+        reward,
+        authorName: session.name,
+      });
+      setText(''); // limpiamos para cargar otra rápido
+      setReward(2);
+      setTag('social');
+    } catch (e) {
+      setError(e.message || 'No se pudo agregar.');
+    } finally {
+      setAdding(false);
+    }
   }
 
   return (
@@ -50,6 +89,77 @@ export default function Lobby({ session, room, onLeave }) {
             </span>
           </div>
         ))}
+      </div>
+
+      {/* ---------- Cargar misiones personalizadas ---------- */}
+      <div className="card stack">
+        <div>
+          <h3 style={{ marginBottom: 4 }}>✍️ Sumá tus propias sidequests</h3>
+          <p className="muted small">
+            Cualquiera puede cargar misiones para <strong>esta noche</strong>. Se mezclan con las del juego.
+          </p>
+        </div>
+
+        <label className="field">
+          <span>Misión</span>
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Ej: Conseguí que alguien te cuente un secreto tonto"
+            maxLength={120}
+          />
+        </label>
+
+        <div className="row gap">
+          <label className="field" style={{ flex: 1 }}>
+            <span>Categoría</span>
+            <select className="select" value={tag} onChange={(e) => setTag(e.target.value)}>
+              {TAGS.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field" style={{ width: 110 }}>
+            <span>Prestigio</span>
+            <select className="select" value={reward} onChange={(e) => setReward(Number(e.target.value))}>
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>
+                  +{n} ✨
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {error && <p className="error">{error}</p>}
+
+        <button className="btn primary" onClick={handleAdd} disabled={adding}>
+          {adding ? 'Agregando…' : '➕ Agregar misión'}
+        </button>
+
+        {customQuests.length > 0 && (
+          <div className="custom-list">
+            <p className="muted small">
+              {customQuests.length} misión{customQuests.length === 1 ? '' : 'es'} de la sala:
+            </p>
+            {customQuests.map((q) => (
+              <div className="custom-item" key={q.id}>
+                <span className={`tag tag-${q.tag}`}>{q.tag}</span>
+                <span className="custom-text">{q.text}</span>
+                <span className="reward">+{q.reward} ✨</span>
+                <button
+                  className="btn link small"
+                  title="Quitar"
+                  onClick={() => removeCustomQuest(session.code, q)}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="lobby-footer">

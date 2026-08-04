@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - Catálogo de misiones (ampliado: 72 sidequests)
+//  SIDEQUEST - Catálogo de misiones (72 base + misiones de la sala)
 //  UBICACIÓN EN EL PROYECTO:  src/data/sidequests.js
 // ============================================================
 // tag: define el "sabor" de la misión. reward: prestigio que otorga.
@@ -10,7 +10,11 @@
 //   movement    -> cambiar de lugar, mezclarse, equipos
 //   stealth     -> lograr algo sin que se note
 //   risk        -> visibles / osadas / de tiempo, más recompensa
+//   custom      -> creada por los jugadores en el lobby (NUEVO)
 // ============================================================
+
+// Tags válidos, exportados para reusar en el formulario de carga.
+export const TAGS = ['social', 'trade', 'coop', 'movement', 'stealth', 'risk'];
 
 export const SIDEQUESTS = [
   // ---------- SOCIAL (12) ----------
@@ -116,16 +120,23 @@ export const GLOBAL_EVENTS = [
   { id: 'e05', text: 'Momento aliados: si tu aliado completa algo esta ronda, ganás +2 en vez de +1.', tag: 'coop' },
 ];
 
+// ------------------------------------------------------------
+//  FUNCIONES DE REPARTO
+//  `extraPool` = misiones personalizadas de la sala (creadas por
+//  los jugadores). Se mezclan con las 72 base para el sorteo.
+// ------------------------------------------------------------
+
 // Devuelve N sidequests al azar, evitando las que ya tenés / usaste.
-export function drawSidequests(count, excludeIds = []) {
-  const pool = SIDEQUESTS.filter((q) => !excludeIds.includes(q.id));
+export function drawSidequests(count, excludeIds = [], extraPool = []) {
+  const combined = [...SIDEQUESTS, ...extraPool];
+  const pool = combined.filter((q) => !excludeIds.includes(q.id));
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   return shuffled.slice(0, count);
 }
 
 // Devuelve UNA sidequest nueva, evitando las excluidas.
-export function drawOne(excludeIds = []) {
-  const [q] = drawSidequests(1, excludeIds);
-  // Si por casualidad se agotó el pool, permitimos repetir.
+export function drawOne(excludeIds = [], extraPool = []) {
+  const [q] = drawSidequests(1, excludeIds, extraPool);
+  // Si por casualidad se agotó el pool, permitimos repetir de las base.
   return q || SIDEQUESTS[Math.floor(Math.random() * SIDEQUESTS.length)];
 }
