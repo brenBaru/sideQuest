@@ -1,4 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+// ============================================================
+//  SIDEQUEST - Game (juego + La Trama + eventos globales)
+//  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
+// ============================================================
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   subscribePlayer,
   subscribePlayers,
@@ -9,6 +13,8 @@ import {
   requestWitness,
   confirmWitness,
   rejectWitness,
+  triggerRandomEvent,
+  clearEvent,
   endGame,
 } from '../lib/roomService.js';
 
@@ -20,12 +26,68 @@ export default function Game({ session, room }) {
   const [tab, setTab] = useState('quests'); // quests | ranking
   const [witnessPick, setWitnessPick] = useState(null); // quest en proceso de elegir testigo
 
+  // ---- La Trama: banner inicial + toast de punto de aliado ----
+  const bannerKey = `sq_trama_seen_${session.code}`;
+  const [showTramaBanner, setShowTramaBanner] = useState(false);
+  const [toast, setToast] = useState(null); // { text }
+  const prevAllyBonus = useRef(null); // para detectar cuándo SUBE
+  const prevEventId = useRef(null); // para avisar cuando cae un evento nuevo
+  const toastTimer = useRef(null);
+
   const witnessMode = room?.validationMode === 'witness';
+  const tramaOn = room?.tramaEnabled;
+  const activeEvent = room?.activeEvent || null;
 
   useEffect(() => subscribePlayer(session.code, session.playerId, setMe), [session]);
   useEffect(() => subscribePlayers(session.code, setPlayers), [session.code]);
   useEffect(() => subscribePendingForMe(session.code, session.playerId, setPendingForMe), [session]);
   useEffect(() => subscribePendingByMe(session.code, session.playerId, setPendingByMe), [session]);
+
+  // Mostrar el banner de La Trama una sola vez por sala (se recuerda en el celu).
+  useEffect(() => {
+    if (tramaOn && !localStorage.getItem(bannerKey)) {
+      setShowTramaBanner(true);
+    }
+  }, [tramaOn, bannerKey]);
+
+  function dismissBanner() {
+    localStorage.setItem(bannerKey, '1');
+    setShowTramaBanner(false);
+  }
+
+  // 🕵️ Detectar cuando tu aliado secreto te sumó puntos -> toast para adivinar.
+  useEffect(() => {
+    if (!me) return;
+    const current = me.allyBonus || 0;
+    if (prevAllyBonus.current === null) {
+      prevAllyBonus.current = current; // primera lectura: guardamos sin avisar
+      return;
+    }
+    if (current > prevAllyBonus.current) {
+      const delta = current - prevAllyBonus.current;
+      showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
+    }
+    prevAllyBonus.current = current;
+  }, [me?.allyBonus]);
+
+  // 🌩️ Detectar cuando aparece un evento global nuevo -> aviso dramático.
+  useEffect(() => {
+    const id = activeEvent?.id || null;
+    if (prevEventId.current === null) {
+      prevEventId.current = id; // primera lectura
+      return;
+    }
+    if (id && id !== prevEventId.current) {
+      showToast(`${activeEvent.emoji} ¡EVENTO! ${activeEvent.title} — ${activeEvent.text}`, 7000);
+    }
+    prevEventId.current = id;
+  }, [activeEvent?.id]);
+
+  function showToast(text, ms = 5000) {
+    setToast({ text });
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), ms);
+  }
 
   const isHost = me?.isHost;
   const others = useMemo(() => players.filter((p) => p.id !== session.playerId), [players, session.playerId]);
@@ -64,6 +126,37 @@ export default function Game({ session, room }) {
         </div>
       </header>
 
+      {/* 🌩️ Banner del evento global activo */}
+      {activeEvent && (
+        <div className="card event-banner">
+          <span className="event-emoji">{activeEvent.emoji}</span>
+          <div className="event-body">
+            <strong>{activeEvent.title}</strong>
+            <p className="muted small">{activeEvent.text}</p>
+          </div>
+          {isHost && (
+            <button className="btn link small" onClick={() => clearEvent(session.code)}>
+              Terminar
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Banner inicial de La Trama */}
+      {showTramaBanner && (
+        <div className="card trama-banner">
+          <span className="trama-banner-emoji">🕵️</span>
+          <div className="trama-banner-body">
+            <strong>La Trama está en marcha</strong>
+            <p className="muted small">
+              Tenés un <strong>aliado</strong> y un <strong>rival</strong> secretos. Cuando tu aliado
+              cumple misiones, ganás puntos sin saber quién es. ¡Prestá atención para adivinarlo! 👀
+            </p>
+          </div>
+          <button className="btn link small" onClick={dismissBanner}>Entendido</button>
+        </div>
+      )}
+
       {/* Avisos: soy testigo de algo */}
       {pendingForMe.map((pend) => (
         <div className="card witness-alert" key={pend.id}>
@@ -99,7 +192,7 @@ export default function Game({ session, room }) {
             return (
               <div className="card quest" key={q.id}>
                 <div className="quest-head">
-                  <span className={`tag tag-${q.tag}`}>{q.tag}</span>
+                  <span className={`tag tag-${q.tag}`}>{q.tag}{q.custom ? ' ✍️' : ''}</span>
                   <span className="reward">+{q.reward} ✨</span>
                 </div>
                 <p className="quest-text">{q.text}</p>
@@ -155,8 +248,20 @@ export default function Game({ session, room }) {
         </div>
       )}
 
+      {/* Toast (punto de aliado / evento nuevo) */}
+      {toast && (
+        <div className="toast" onClick={() => setToast(null)}>
+          {toast.text}
+        </div>
+      )}
+
       {isHost && (
         <footer className="host-footer">
+          {!activeEvent && (
+            <button className="btn ghost" onClick={() => triggerRandomEvent(session.code)}>
+              🌩️ Lanzar evento
+            </button>
+          )}
           <button className="btn danger-ghost" onClick={() => endGame(session.code)}>
             🏁 Terminar la noche
           </button>

@@ -1,3 +1,13 @@
+// ============================================================
+//  SIDEQUEST - Landing (home: crear / unirse)
+//  UBICACIÓN EN EL PROYECTO:  src/screens/Landing.jsx
+// ------------------------------------------------------------
+//  El emblema se muestra SOLO como marca de agua difuminada de
+//  fondo (definida en index.css -> body::before), que se funde
+//  bien con el tema. En el frente va el título en texto con
+//  degradado, que blendea perfecto. Así evitamos el recuadro
+//  blanco del PNG.
+// ============================================================
 import { useState } from 'react';
 import { createRoom, joinRoom } from '../lib/roomService.js';
 import { AVATARS } from '../lib/helpers.js';

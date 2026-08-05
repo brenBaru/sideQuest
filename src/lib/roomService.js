@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - roomService (sala + La Trama + misiones custom)
+//  SIDEQUEST - roomService (sala + La Trama + custom + eventos)
 //  UBICACIÓN EN EL PROYECTO:  src/lib/roomService.js
 // ============================================================
 //  Toda la conversación con Firebase en un solo lugar.
@@ -23,11 +23,17 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../firebase.js';
-import { drawSidequests, drawOne } from '../data/sidequests.js';
+import {
+  drawSidequests,
+  drawOne,
+  drawEvent,
+  rewardWithEvent,
+  allyFactorWithEvent,
+} from '../data/sidequests.js';
 import { makeRoomCode, makeId, avatarFor, colorFor } from './helpers.js';
 
 const ACTIVE_QUESTS = 3;
-const ALLY_BONUS = 1; // prestigio que gana un jugador cuando su aliado completa algo
+const ALLY_BONUS = 1; // prestigio base que gana un jugador cuando su aliado completa algo
 
 // -------------------- Referencias --------------------
 const roomRef = (code) => doc(db, 'rooms', code);
@@ -51,6 +57,8 @@ export async function createRoom({ hostName, hostAvatar, validationMode }) {
     createdAt: serverTimestamp(),
     playerCount: 0,
     customQuests: [], // misiones creadas por los jugadores en el lobby
+    activeEvent: null, // evento global en curso (o null)
+    usedEvents: [], // ids de eventos ya lanzados (para no repetir)
   });
 
   const { playerId } = await joinRoom({ code, name: hostName, avatar: hostAvatar, isHost: true });
@@ -97,8 +105,6 @@ export async function updateAvatar(code, playerId, avatar) {
 
 // ==================== MISIONES PERSONALIZADAS (custom) ====================
 // Cualquier jugador puede agregar una sidequest desde el lobby.
-// Se guardan en el documento de la sala (room.customQuests) y se
-// mezclan con las 72 base cuando arranca la partida.
 export async function addCustomQuest(code, { text, tag, reward, authorName }) {
   const clean = (text || '').trim();
   if (!clean) throw new Error('Escribí el texto de la misión.');
@@ -120,9 +126,34 @@ export async function removeCustomQuest(code, quest) {
   await updateDoc(roomRef(code), { customQuests: arrayRemove(quest) });
 }
 
+// ==================== EVENTOS GLOBALES ====================
+// Lanza un evento al azar (evitando los ya usados). Cualquiera puede
+// llamar, pero en la UI el botón lo mostramos solo al host.
+export async function triggerRandomEvent(code) {
+  const room = await getRoomOnce(code);
+  const used = room?.usedEvents || [];
+  const event = drawEvent(used);
+  const active = {
+    id: event.id,
+    emoji: event.emoji,
+    title: event.title,
+    text: event.text,
+    effect: event.effect,
+    startedAt: Date.now(), // marca de tiempo para el aviso (no serverTimestamp por ir en objeto)
+  };
+  await updateDoc(roomRef(code), {
+    activeEvent: active,
+    usedEvents: arrayUnion(event.id),
+  });
+  return active;
+}
+
+// Termina el evento activo (lo apaga).
+export async function clearEvent(code) {
+  await updateDoc(roomRef(code), { activeEvent: null });
+}
+
 // -------------------- Iniciar la partida + armar La Trama --------------------
-// Reparte 3 sidequests a cada jugador (mezclando las custom de la sala),
-// asigna aliado/rival ocultos (anillo secreto) y pasa la sala a "playing".
 export async function startGame(code) {
   const room = await getRoomOnce(code);
   const extraPool = room?.customQuests || [];
@@ -151,18 +182,20 @@ export async function startGame(code) {
     status: 'playing',
     startedAt: serverTimestamp(),
     tramaEnabled: n >= 3, // La Trama necesita al menos 3 jugadores
+    activeEvent: null,
   });
 }
 
 // -------------------- Completar (modo confianza) --------------------
-// Aplica prestigio, saca la misión cumplida y roba una nueva. Atómico.
-// Devuelve true si efectivamente se completó (para disparar el bonus de aliado).
+// Aplica prestigio (según evento activo), saca la misión cumplida y roba
+// una nueva. Atómico. Devuelve true si se completó (para el bonus de aliado).
 export async function completeSidequest(code, playerId, questId) {
   const didComplete = await runTransaction(db, async (tx) => {
     // Leemos primero (las lecturas van antes que las escrituras en una transacción).
-    const rRef = roomRef(code);
-    const roomSnap = await tx.get(rRef);
-    const extraPool = roomSnap.exists() ? roomSnap.data().customQuests || [] : [];
+    const roomSnap = await tx.get(roomRef(code));
+    const roomData = roomSnap.exists() ? roomSnap.data() : {};
+    const extraPool = roomData.customQuests || [];
+    const activeEvent = roomData.activeEvent || null;
 
     const ref = playerRef(code, playerId);
     const snap = await tx.get(ref);
@@ -173,12 +206,15 @@ export async function completeSidequest(code, playerId, questId) {
     const quest = quests.find((q) => q.id === questId);
     if (!quest) return false; // ya no la tiene (evita doble click)
 
+    // 🌩️ El evento activo puede cambiar cuánto vale esta misión.
+    const gained = rewardWithEvent(quest, activeEvent);
+
     const remaining = quests.filter((q) => q.id !== questId);
     const excludeIds = remaining.map((q) => q.id);
     const fresh = drawOne(excludeIds, extraPool);
 
     tx.update(ref, {
-      prestige: (data.prestige || 0) + (quest.reward || 1),
+      prestige: (data.prestige || 0) + gained,
       completed: (data.completed || 0) + 1,
       sidequests: [...remaining, fresh],
     });
@@ -190,17 +226,22 @@ export async function completeSidequest(code, playerId, questId) {
   return didComplete;
 }
 
-// Reparte el bonus de aliado: cualquiera cuyo allyId sea el que completó, gana +1.
+// Reparte el bonus de aliado: cualquiera cuyo allyId sea el que completó gana
+// +1 (o +2 si el evento "Momento aliados" está activo).
 async function applyAllyBonus(code, completerId) {
   try {
+    const room = await getRoomOnce(code);
+    const factor = allyFactorWithEvent(room?.activeEvent);
+    const bonus = ALLY_BONUS * factor;
+
     const q = query(playersCol(code), where('allyId', '==', completerId));
     const snap = await getDocs(q);
     await Promise.all(
       snap.docs.map((d) => {
         const data = d.data();
         return updateDoc(d.ref, {
-          prestige: (data.prestige || 0) + ALLY_BONUS,
-          allyBonus: (data.allyBonus || 0) + ALLY_BONUS,
+          prestige: (data.prestige || 0) + bonus,
+          allyBonus: (data.allyBonus || 0) + bonus,
         });
       })
     );
@@ -228,7 +269,6 @@ export async function swapSidequest(code, playerId, questId) {
 }
 
 // -------------------- Validación por TESTIGO --------------------
-// 1) El jugador pide confirmación a un testigo -> crea un "pending".
 export async function requestWitness(code, requester, witness, quest) {
   await addDoc(pendingCol(code), {
     requesterId: requester.id,
@@ -242,13 +282,13 @@ export async function requestWitness(code, requester, witness, quest) {
   });
 }
 
-// 2a) El testigo confirma -> completa la misión (y su bonus de aliado) y borra el pending.
+// El testigo confirma -> completa la misión (con evento y bonus) y borra el pending.
 export async function confirmWitness(code, pending) {
   await completeSidequest(code, pending.requesterId, pending.questId);
   await deleteDoc(doc(db, 'rooms', code, 'pending', pending.id));
 }
 
-// 2b) El testigo rechaza -> solo borra el pending (la misión sigue activa).
+// El testigo rechaza -> solo borra el pending (la misión sigue activa).
 export async function rejectWitness(code, pendingId) {
   await deleteDoc(doc(db, 'rooms', code, 'pending', pendingId));
 }

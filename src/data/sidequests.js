@@ -10,7 +10,7 @@
 //   movement    -> cambiar de lugar, mezclarse, equipos
 //   stealth     -> lograr algo sin que se note
 //   risk        -> visibles / osadas / de tiempo, más recompensa
-//   custom      -> creada por los jugadores en el lobby (NUEVO)
+//   custom      -> creada por los jugadores en el lobby
 // ============================================================
 
 // Tags válidos, exportados para reusar en el formulario de carga.
@@ -111,13 +111,53 @@ export const GOLDEN_SIDEQUESTS = [
   { id: 'g05', text: 'Lográ que todos, en algún momento, se cambien de lugar al menos una vez.', tag: 'movement', reward: 5 },
 ];
 
-// Eventos globales (iteración 2). Los dejamos definidos para enchufarlos después.
+// ------------------------------------------------------------
+//  EVENTOS GLOBALES
+//  Cada uno tiene un `effect` que la app aplica automáticamente
+//  al puntuar, mientras el evento está activo:
+//   - tagMultiplier: multiplica el reward de misiones de ese tag
+//   - tagBonus:      suma un fijo al reward de misiones de ese tag
+//   - flatBonus:     suma un fijo a CUALQUIER misión completada
+//   - allyMultiplier:multiplica el bonus que reciben los aliados
+//   - info:          solo cambia el clima, sin efecto numérico
+//  `emoji` es para el aviso; `title` es el nombre corto.
+// ------------------------------------------------------------
 export const GLOBAL_EVENTS = [
-  { id: 'e01', text: 'Durante la próxima hora, las sidequests cooperativas valen DOBLE.', tag: 'coop' },
-  { id: 'e02', text: 'Todos pueden descartar una sidequest y robar otra, gratis.', tag: 'any' },
-  { id: 'e03', text: 'Las sidequests de riesgo dan +2 de prestigio durante los próximos dos juegos.', tag: 'risk' },
-  { id: 'e04', text: 'Hora de oro: la próxima sidequest que completes vale +1.', tag: 'any' },
-  { id: 'e05', text: 'Momento aliados: si tu aliado completa algo esta ronda, ganás +2 en vez de +1.', tag: 'coop' },
+  {
+    id: 'e01',
+    emoji: '🤝',
+    title: 'Hora cooperativa',
+    text: 'Las sidequests cooperativas valen DOBLE mientras dure el evento.',
+    effect: { type: 'tagMultiplier', tag: 'coop', factor: 2 },
+  },
+  {
+    id: 'e02',
+    emoji: '🔄',
+    title: 'Reparto libre',
+    text: 'Todos pueden descartar una sidequest y robar otra sin costo. ¡Aprovechen!',
+    effect: { type: 'info' },
+  },
+  {
+    id: 'e03',
+    emoji: '🔥',
+    title: 'Fiebre de riesgo',
+    text: 'Las sidequests de riesgo dan +2 de prestigio extra mientras dure el evento.',
+    effect: { type: 'tagBonus', tag: 'risk', amount: 2 },
+  },
+  {
+    id: 'e04',
+    emoji: '⭐',
+    title: 'Hora de oro',
+    text: 'Cada sidequest que completes vale +1 extra mientras dure el evento.',
+    effect: { type: 'flatBonus', amount: 1 },
+  },
+  {
+    id: 'e05',
+    emoji: '🕵️',
+    title: 'Momento aliados',
+    text: 'Cuando tu aliado secreto cumple algo, ganás +2 en vez de +1.',
+    effect: { type: 'allyMultiplier', factor: 2 },
+  },
 ];
 
 // ------------------------------------------------------------
@@ -139,4 +179,29 @@ export function drawOne(excludeIds = [], extraPool = []) {
   const [q] = drawSidequests(1, excludeIds, extraPool);
   // Si por casualidad se agotó el pool, permitimos repetir de las base.
   return q || SIDEQUESTS[Math.floor(Math.random() * SIDEQUESTS.length)];
+}
+
+// Elige un evento global al azar, evitando los ya usados.
+// Si ya se usaron todos, permite repetir desde el set completo.
+export function drawEvent(usedIds = []) {
+  const pool = GLOBAL_EVENTS.filter((e) => !usedIds.includes(e.id));
+  const from = pool.length ? pool : GLOBAL_EVENTS;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
+// Calcula el reward final de una misión según el evento activo.
+export function rewardWithEvent(quest, activeEvent) {
+  let reward = quest.reward || 1;
+  const eff = activeEvent && activeEvent.effect;
+  if (!eff) return reward;
+  if (eff.type === 'tagMultiplier' && quest.tag === eff.tag) reward *= eff.factor;
+  else if (eff.type === 'tagBonus' && quest.tag === eff.tag) reward += eff.amount;
+  else if (eff.type === 'flatBonus') reward += eff.amount;
+  return reward;
+}
+
+// Factor del bonus de aliado según el evento activo (2 con "Momento aliados").
+export function allyFactorWithEvent(activeEvent) {
+  const eff = activeEvent && activeEvent.effect;
+  return eff && eff.type === 'allyMultiplier' ? eff.factor : 1;
 }

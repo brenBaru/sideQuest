@@ -320,7 +320,25 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .rank-prestige { font-weight: 800; color: var(--ember); }
 
 /* -------- Host footer -------- */
-.host-footer { margin-top: auto; text-align: center; padding-top: 8px; }
+.host-footer { margin-top: auto; text-align: center; padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+
+/* -------- Evento global (banner destacado + toast) -------- */
+.event-banner {
+  display: flex; align-items: center; gap: 12px;
+  border-color: var(--gold);
+  background:
+    radial-gradient(280px 120px at 15% 0%, rgba(212,162,78,.16), transparent 70%),
+    linear-gradient(180deg, #2c1a10 0%, var(--card) 100%);
+  box-shadow: 0 8px 26px rgba(212,162,78,.18), 0 10px 30px rgba(0,0,0,.5);
+  animation: event-in .4s ease;
+}
+.event-emoji { font-size: 30px; filter: drop-shadow(0 0 8px rgba(212,162,78,.5)); }
+.event-body { flex: 1; }
+.event-body strong { color: var(--gold); font-size: 16px; }
+@keyframes event-in {
+  from { transform: translateY(-8px) scale(.98); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
+}
 
 /* -------- Banner de La Trama (inicio de partida) -------- */
 .trama-banner {
@@ -332,7 +350,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .trama-banner-body { flex: 1; }
 .trama-banner-body strong { color: var(--gold); }
 
-/* -------- Toast (aviso de punto de aliado) -------- */
+/* -------- Toast (aviso de punto de aliado / evento) -------- */
 .toast {
   position: fixed;
   left: 50%;
