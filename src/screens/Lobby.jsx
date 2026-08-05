@@ -2,20 +2,23 @@
 //  SIDEQUEST - Lobby (sala de espera + carga de misiones custom)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Lobby.jsx
 // ============================================================
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   subscribePlayers,
   startGame,
   addCustomQuest,
   removeCustomQuest,
 } from '../lib/roomService.js';
+import { useEffect } from 'react';
 import { TAGS } from '../data/sidequests.js';
+import HowToPlay from '../components/HowToPlay.jsx';
 
 export default function Lobby({ session, room, onLeave }) {
   const [players, setPlayers] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [showHowTo, setShowHowTo] = useState(false);
 
-  // Estado del formulario de misión personalizada.
+  // Formulario de misión personalizada.
   const [text, setText] = useState('');
   const [tag, setTag] = useState('social');
   const [reward, setReward] = useState(2);
@@ -26,13 +29,12 @@ export default function Lobby({ session, room, onLeave }) {
 
   const me = players.find((p) => p.id === session.playerId);
   const isHost = me?.isHost;
-  const canStart = players.length >= 3; // mínimo razonable para probar
+  const canStart = players.length >= 3;
   const customQuests = room?.customQuests || [];
 
   async function handleStart() {
     setBusy(true);
     await startGame(session.code);
-    // La transición de pantalla la maneja App al ver status = 'playing'.
   }
 
   async function handleAdd() {
@@ -40,13 +42,8 @@ export default function Lobby({ session, room, onLeave }) {
     setAdding(true);
     setError('');
     try {
-      await addCustomQuest(session.code, {
-        text,
-        tag,
-        reward,
-        authorName: session.name,
-      });
-      setText(''); // limpiamos para cargar otra rápido
+      await addCustomQuest(session.code, { text, tag, reward, authorName: session.name });
+      setText('');
       setReward(2);
       setTag('social');
     } catch (e) {
@@ -59,9 +56,7 @@ export default function Lobby({ session, room, onLeave }) {
   return (
     <div className="screen">
       <header className="topbar">
-        <button className="btn link" onClick={onLeave}>
-          ← Salir
-        </button>
+        <button className="btn link" onClick={onLeave}>← Salir</button>
         <div className="room-code">
           <span className="muted small">Código</span>
           <strong>{session.code}</strong>
@@ -76,6 +71,9 @@ export default function Lobby({ session, room, onLeave }) {
         <span className="pill">
           {room?.validationMode === 'witness' ? '👀 Validación por testigo' : '🤝 Validación por confianza'}
         </span>
+        <div>
+          <button className="btn link" onClick={() => setShowHowTo(true)}>❓ ¿Cómo se juega?</button>
+        </div>
       </div>
 
       <div className="player-grid">
@@ -91,7 +89,7 @@ export default function Lobby({ session, room, onLeave }) {
         ))}
       </div>
 
-      {/* ---------- Cargar misiones personalizadas ---------- */}
+      {/* Cargar misiones personalizadas */}
       <div className="card stack">
         <div>
           <h3 style={{ marginBottom: 4 }}>✍️ Sumá tus propias sidequests</h3>
@@ -114,21 +112,13 @@ export default function Lobby({ session, room, onLeave }) {
           <label className="field" style={{ flex: 1 }}>
             <span>Categoría</span>
             <select className="select" value={tag} onChange={(e) => setTag(e.target.value)}>
-              {TAGS.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
+              {TAGS.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label className="field" style={{ width: 110 }}>
             <span>Prestigio</span>
             <select className="select" value={reward} onChange={(e) => setReward(Number(e.target.value))}>
-              {[1, 2, 3, 4].map((n) => (
-                <option key={n} value={n}>
-                  +{n} ✨
-                </option>
-              ))}
+              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>+{n} ✨</option>)}
             </select>
           </label>
         </div>
@@ -149,11 +139,7 @@ export default function Lobby({ session, room, onLeave }) {
                 <span className={`tag tag-${q.tag}`}>{q.tag}</span>
                 <span className="custom-text">{q.text}</span>
                 <span className="reward">+{q.reward} ✨</span>
-                <button
-                  className="btn link small"
-                  title="Quitar"
-                  onClick={() => removeCustomQuest(session.code, q)}
-                >
+                <button className="btn link small" title="Quitar" onClick={() => removeCustomQuest(session.code, q)}>
                   ✕
                 </button>
               </div>
@@ -174,6 +160,8 @@ export default function Lobby({ session, room, onLeave }) {
           <p className="muted center-text">Esperando a que el anfitrión inicie la partida… ⏳</p>
         )}
       </div>
+
+      {showHowTo && <HowToPlay onClose={() => setShowHowTo(false)} />}
     </div>
   );
 }
