@@ -1,15 +1,12 @@
 // ============================================================
-//  SIDEQUEST - Game (juego + La Trama + eventos + encargos + doradas)
+//  SIDEQUEST - Game (orquestador de la pantalla de juego)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
+// ------------------------------------------------------------
+//  Ya NO hace todo: coordina hooks (datos + feedback) y delega
+//  el render a componentes chicos de components/game/.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  subscribePlayer,
-  subscribePlayers,
-  subscribePendingForMe,
-  subscribePendingByMe,
-  subscribeEncargosForMe,
-  subscribeEncargosByMe,
   completeSidequest,
   swapSidequest,
   requestWitness,
@@ -27,44 +24,38 @@ import {
 import { ENCARGO_COST, SWAP_COST, GOLDEN_THRESHOLD } from '../lib/constants.js';
 import { rewardWithEvent, isFreeSwap } from '../data/sidequests.js';
 import { useCountUp, useOnIncrease, vibrate } from '../hooks/useGameFeel.js';
+import { useGameData } from '../hooks/useGameData.js';
+import { useToasts } from '../hooks/useToasts.js';
+
+import QuestCard from '../components/game/QuestCard.jsx';
+import GoldenCard from '../components/game/GoldenCard.jsx';
+import EncargoCard from '../components/game/EncargoCard.jsx';
+import EventBanner from '../components/game/EventBanner.jsx';
+import TramaBanner from '../components/game/TramaBanner.jsx';
+import WitnessAlert from '../components/game/WitnessAlert.jsx';
+import Ranking from '../components/game/Ranking.jsx';
+import WitnessModal from '../components/game/WitnessModal.jsx';
+import SendEncargoModal from '../components/game/SendEncargoModal.jsx';
+import Toast from '../components/game/Toast.jsx';
 
 export default function Game({ session, room }) {
-  const [me, setMe] = useState(null);
-  const [players, setPlayers] = useState([]);
-  const [pendingForMe, setPendingForMe] = useState([]);
-  const [pendingByMe, setPendingByMe] = useState([]);
-  const [encargosForMe, setEncargosForMe] = useState([]);
-  const [encargosByMe, setEncargosByMe] = useState([]);
-  const [tab, setTab] = useState('quests');
+  const { code, playerId, name } = session;
+
+  // --- Datos en tiempo real + feedback visual (extraídos a hooks) ---
+  const { me, players, pendingForMe, pendingByMe, encargosForMe, encargosByMe } = useGameData(code, playerId);
+  const { toast, floats, showToast, dismissToast, spawnFloat } = useToasts();
+
+  const [tab, setTab] = useState('quests');       // quests | ranking
   const [witnessPick, setWitnessPick] = useState(null);
-
-  // Feedback visual
-  const [toast, setToast] = useState(null);
-  const [floats, setFloats] = useState([]);
-  const toastTimer = useRef(null);
-
-  // Modal de enviar encargo
   const [encOpen, setEncOpen] = useState(false);
-  const [encTarget, setEncTarget] = useState(null);
-  const [encText, setEncText] = useState('');
-  const [encReward, setEncReward] = useState(3);
-  const [encBusy, setEncBusy] = useState(false);
-  const [encError, setEncError] = useState('');
 
-  const bannerKey = `sq_trama_seen_${session.code}`;
+  const bannerKey = `sq_trama_seen_${code}`;
   const [showTramaBanner, setShowTramaBanner] = useState(false);
 
   const witnessMode = room?.validationMode === 'witness';
   const tramaOn = room?.tramaEnabled;
   const activeEvent = room?.activeEvent || null;
-  const swapFree = isFreeSwap(activeEvent); // "Reparto libre" -> cambiar es gratis
-
-  useEffect(() => subscribePlayer(session.code, session.playerId, setMe), [session]);
-  useEffect(() => subscribePlayers(session.code, setPlayers), [session.code]);
-  useEffect(() => subscribePendingForMe(session.code, session.playerId, setPendingForMe), [session]);
-  useEffect(() => subscribePendingByMe(session.code, session.playerId, setPendingByMe), [session]);
-  useEffect(() => subscribeEncargosForMe(session.code, session.playerId, setEncargosForMe), [session]);
-  useEffect(() => subscribeEncargosByMe(session.code, session.playerId, setEncargosByMe), [session]);
+  const swapFree = isFreeSwap(activeEvent);
 
   useEffect(() => {
     if (tramaOn && !localStorage.getItem(bannerKey)) setShowTramaBanner(true);
@@ -75,25 +66,24 @@ export default function Game({ session, room }) {
     setShowTramaBanner(false);
   }
 
-  // ✨ Prestigio animado (count-up).
-  const prestige = me?.prestige || 0;
-  const shownPrestige = useCountUp(prestige);
+  // ✨ Prestigio animado.
+  const shownPrestige = useCountUp(me?.prestige || 0);
 
-  // 🕵️ Aviso cuando tu aliado te sumó puntos.
+  // 🕵️ Tu aliado te sumó puntos.
   useOnIncrease(me?.allyBonus || 0, (delta) => {
     showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
     spawnFloat(`+${delta}`, 'ally');
     vibrate(10);
   });
 
-  // 📜 Aviso cuando te llega un encargo nuevo.
+  // 📜 Te llegó un encargo.
   useOnIncrease(encargosForMe.length, () => {
     const last = encargosForMe[encargosForMe.length - 1];
     showToast(`📜 ${last?.emisorName || 'Alguien'} te mandó un encargo · +${last?.reward || 2} ✨`, 6000);
     vibrate([10, 40, 10]);
   });
 
-  // ✨ Aviso cuando se desbloquea una Dorada.
+  // ✨ Se desbloqueó una Dorada.
   const prevGoldenId = useRef(null);
   useEffect(() => {
     const id = me?.goldenQuest?.id || null;
@@ -105,7 +95,7 @@ export default function Game({ session, room }) {
     prevGoldenId.current = id;
   }, [me?.goldenQuest?.id]);
 
-  // 🌩️ Aviso cuando aparece un evento global nuevo.
+  // 🌩️ Cayó un evento global.
   const prevEventId = useRef(null);
   useEffect(() => {
     const id = activeEvent?.id || null;
@@ -117,80 +107,53 @@ export default function Game({ session, room }) {
     prevEventId.current = id;
   }, [activeEvent?.id]);
 
-  function showToast(text, ms = 5000) {
-    setToast({ text });
-    if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), ms);
-  }
-
-  function spawnFloat(text, kind = 'gain') {
-    const id = Math.random().toString(36).slice(2);
-    setFloats((f) => [...f, { id, text, kind }]);
-    setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 1100);
-  }
-
-  const isHost = me?.isHost;
-  const others = useMemo(() => players.filter((p) => p.id !== session.playerId), [players, session.playerId]);
+  const others = useMemo(() => players.filter((p) => p.id !== playerId), [players, playerId]);
   const pendingQuestIds = useMemo(() => pendingByMe.map((p) => p.questId), [pendingByMe]);
 
+  // -------- Handlers --------
   async function handleComplete(quest) {
     if (witnessMode) {
       setWitnessPick(quest);
     } else {
-      const preview = rewardWithEvent(quest, activeEvent);
-      spawnFloat(`+${preview}`, 'gain');
+      spawnFloat(`+${rewardWithEvent(quest, activeEvent)}`, 'gain');
       vibrate(15);
-      await completeSidequest(session.code, session.playerId, quest.id);
+      await completeSidequest(code, playerId, quest.id);
     }
   }
 
   async function handleSwap(questId) {
-    const ok = await swapSidequest(session.code, session.playerId, questId);
+    const ok = await swapSidequest(code, playerId, questId);
     if (!ok) showToast(`🔄 Cambiar cuesta ${SWAP_COST} ✨ y no te alcanza.`, 3500);
     else vibrate(8);
   }
 
-  async function pickWitness(witness) {
-    await requestWitness(session.code, { id: session.playerId, name: session.name }, witness, witnessPick);
+  async function handlePickWitness(witness) {
+    await requestWitness(code, { id: playerId, name }, witness, witnessPick);
     setWitnessPick(null);
   }
 
-  function openEncargo() {
-    setEncTarget(null);
-    setEncText('');
-    setEncReward(3);
-    setEncError('');
-    setEncOpen(true);
+  async function handleCompleteGolden() {
+    spawnFloat(`+${me.goldenQuest.reward}`, 'gold');
+    vibrate([15, 40, 15]);
+    await completeGolden(code, playerId);
   }
 
-  async function handleSendEncargo() {
-    if (!encTarget) return setEncError('Elegí a quién se lo mandás.');
-    if (!encText.trim()) return setEncError('Escribí qué le encargás.');
-    setEncBusy(true);
-    setEncError('');
-    try {
-      await sendEncargo(
-        session.code,
-        { id: session.playerId, name: session.name, avatar: me.avatar },
-        encTarget,
-        encText,
-        encReward
-      );
-      setEncOpen(false);
-    } catch (e) {
-      setEncError(e.message || 'No se pudo enviar.');
-    } finally {
-      setEncBusy(false);
-    }
+  async function handleCompleteEncargo(enc) {
+    spawnFloat(`+${enc.reward}`, 'gain');
+    vibrate(15);
+    await completeEncargo(code, enc);
+  }
+
+  function handleSendEncargo(target, text, reward) {
+    return sendEncargo(code, { id: playerId, name, avatar: me.avatar }, target, text, reward);
   }
 
   if (!me) return <div className="screen center"><p className="muted">Cargando…</p></div>;
 
-  const rank = players.findIndex((p) => p.id === session.playerId) + 1;
+  const isHost = me.isHost;
+  const rank = players.findIndex((p) => p.id === playerId) + 1;
   const canAffordEncargo = (me.prestige || 0) >= ENCARGO_COST;
   const toNextGolden = GOLDEN_THRESHOLD - ((me.completed || 0) % GOLDEN_THRESHOLD);
-
-  // Etiqueta del botón "Cambiar": gratis durante Reparto libre.
   const swapLabel = swapFree ? '🔄 Cambiar (gratis)' : '🔄 Cambiar';
   const swapTitle = swapFree ? 'Gratis con Reparto libre' : `Cuesta ${SWAP_COST} ✨`;
 
@@ -215,65 +178,25 @@ export default function Game({ session, room }) {
         </div>
       </header>
 
-      {/* 🌩️ Evento global activo */}
-      {activeEvent && (
-        <div className="card event-banner">
-          <span className="event-emoji">{activeEvent.emoji}</span>
-          <div className="event-body">
-            <strong>{activeEvent.title}</strong>
-            <p className="muted small">{activeEvent.text}</p>
-          </div>
-          {isHost && (
-            <button className="btn link small" onClick={() => clearEvent(session.code)}>Terminar</button>
-          )}
-        </div>
-      )}
+      {activeEvent && <EventBanner event={activeEvent} isHost={isHost} onClear={() => clearEvent(code)} />}
+      {showTramaBanner && <TramaBanner onDismiss={dismissBanner} />}
 
-      {/* Banner inicial de La Trama */}
-      {showTramaBanner && (
-        <div className="card trama-banner">
-          <span className="trama-banner-emoji">🕵️</span>
-          <div className="trama-banner-body">
-            <strong>La Trama está en marcha</strong>
-            <p className="muted small">
-              Tenés un <strong>aliado</strong> y un <strong>rival</strong> secretos. Cuando tu aliado
-              cumple misiones, ganás puntos sin saber quién es. ¡Prestá atención para adivinarlo! 👀
-            </p>
-          </div>
-          <button className="btn link small" onClick={dismissBanner}>Entendido</button>
-        </div>
-      )}
-
-      {/* 📜 Encargos que me llegaron */}
       {encargosForMe.map((enc) => (
-        <div className="card encargo-card" key={enc.id}>
-          <div className="encargo-head">
-            <span className="encargo-from">📜 {enc.emisorAvatar || ''} {enc.emisorName} te encarga:</span>
-            <span className="reward">+{enc.reward} ✨</span>
-          </div>
-          <p className="quest-text">{enc.text}</p>
-          <div className="row gap">
-            <button className="btn primary" onClick={() => { spawnFloat(`+${enc.reward}`, 'gain'); vibrate(15); completeEncargo(session.code, enc); }}>
-              ✅ Lo cumplí
-            </button>
-            <button className="btn ghost small" onClick={() => declineEncargo(session.code, enc.id)}>
-              🙅 Pasar
-            </button>
-          </div>
-        </div>
+        <EncargoCard
+          key={enc.id}
+          encargo={enc}
+          onComplete={handleCompleteEncargo}
+          onDecline={(id) => declineEncargo(code, id)}
+        />
       ))}
 
-      {/* Avisos: soy testigo de algo */}
       {pendingForMe.map((pend) => (
-        <div className="card witness-alert" key={pend.id}>
-          <p><strong>{pend.requesterName}</strong> dice que cumplió:</p>
-          <p className="quest-text">“{pend.questText}”</p>
-          <p className="muted small">¿Lo confirmás como testigo?</p>
-          <div className="row gap">
-            <button className="btn primary" onClick={() => confirmWitness(session.code, pend)}>✅ Confirmar</button>
-            <button className="btn ghost" onClick={() => rejectWitness(session.code, pend.id)}>❌ No lo vi</button>
-          </div>
-        </div>
+        <WitnessAlert
+          key={pend.id}
+          pending={pend}
+          onConfirm={(p) => confirmWitness(code, p)}
+          onReject={(id) => rejectWitness(code, id)}
+        />
       ))}
 
       <nav className="tabs">
@@ -283,57 +206,28 @@ export default function Game({ session, room }) {
 
       {tab === 'quests' && (
         <div className="quest-list">
-          {/* ✨ DORADA activa */}
           {me.goldenQuest && (
-            <div className="card golden-card">
-              <div className="quest-head">
-                <span className="tag tag-golden">✨ DORADA</span>
-                <span className="reward gold-reward">+{me.goldenQuest.reward} ✨</span>
-              </div>
-              <p className="quest-text">{me.goldenQuest.text}</p>
-              <div className="row gap">
-                <button
-                  className="btn golden-btn"
-                  onClick={() => { spawnFloat(`+${me.goldenQuest.reward}`, 'gold'); vibrate([15, 40, 15]); completeGolden(session.code, session.playerId); }}
-                >
-                  ✨ ¡Lo logré!
-                </button>
-                <button className="btn ghost small" onClick={() => discardGolden(session.code, session.playerId)}>
-                  Descartar
-                </button>
-              </div>
-            </div>
+            <GoldenCard
+              golden={me.goldenQuest}
+              onComplete={handleCompleteGolden}
+              onDiscard={() => discardGolden(code, playerId)}
+            />
           )}
 
-          {(me.sidequests || []).map((q, idx) => {
-            const waiting = pendingQuestIds.includes(q.id);
-            const effective = rewardWithEvent(q, activeEvent);
-            const boosted = effective !== (q.reward || 1);
-            return (
-              <div className="card quest" key={q.id} style={{ animationDelay: `${idx * 60}ms` }}>
-                <div className="quest-head">
-                  <span className={`tag tag-${q.tag}`}>{q.tag}{q.custom ? ' ✍️' : ''}</span>
-                  <span className="reward">
-                    {boosted && <span className="reward-old">+{q.reward}</span>}
-                    +{effective} ✨
-                  </span>
-                </div>
-                <p className="quest-text">{q.text}</p>
-                {waiting ? (
-                  <p className="waiting">⏳ Esperando confirmación…</p>
-                ) : (
-                  <div className="row gap">
-                    <button className="btn primary" onClick={() => handleComplete(q)}>
-                      {witnessMode ? '👀 Reclamar' : '✅ Completar'}
-                    </button>
-                    <button className="btn ghost small" onClick={() => handleSwap(q.id)} title={swapTitle}>
-                      {swapLabel}
-                    </button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {(me.sidequests || []).map((q, idx) => (
+            <QuestCard
+              key={q.id}
+              quest={q}
+              index={idx}
+              activeEvent={activeEvent}
+              waiting={pendingQuestIds.includes(q.id)}
+              witnessMode={witnessMode}
+              swapLabel={swapLabel}
+              swapTitle={swapTitle}
+              onComplete={handleComplete}
+              onSwap={handleSwap}
+            />
+          ))}
 
           {!me.goldenQuest && (
             <p className="golden-hint">
@@ -343,7 +237,7 @@ export default function Game({ session, room }) {
 
           <button
             className="btn ghost send-encargo"
-            onClick={openEncargo}
+            onClick={() => setEncOpen(true)}
             disabled={!canAffordEncargo}
             title={canAffordEncargo ? '' : `Necesitás ${ENCARGO_COST} ✨`}
           >
@@ -364,101 +258,29 @@ export default function Game({ session, room }) {
         </div>
       )}
 
-      {tab === 'ranking' && (
-        <div className="ranking">
-          {players.map((p, i) => (
-            <div className={`rank-row ${p.id === session.playerId ? 'is-me' : ''}`} key={p.id}>
-              <span className="rank-pos">{i + 1}</span>
-              <span className="avatar">{p.avatar}</span>
-              <span className="pname">{p.name}{p.isHost ? ' 👑' : ''}</span>
-              <span className="rank-prestige">{p.prestige} ✨</span>
-            </div>
-          ))}
-        </div>
-      )}
+      {tab === 'ranking' && <Ranking players={players} meId={playerId} />}
 
-      {/* Selector de testigo */}
       {witnessPick && (
-        <div className="modal-backdrop" onClick={() => setWitnessPick(null)}>
-          <div className="card modal" onClick={(e) => e.stopPropagation()}>
-            <h3>¿Quién te vio cumplirla?</h3>
-            <p className="quest-text small">“{witnessPick.text}”</p>
-            <div className="witness-grid">
-              {others.map((p) => (
-                <button key={p.id} className="witness-btn" onClick={() => pickWitness(p)}>
-                  <span className="avatar">{p.avatar}</span>
-                  <span>{p.name}</span>
-                </button>
-              ))}
-            </div>
-            <button className="btn link" onClick={() => setWitnessPick(null)}>Cancelar</button>
-          </div>
-        </div>
+        <WitnessModal
+          quest={witnessPick}
+          others={others}
+          onPick={handlePickWitness}
+          onClose={() => setWitnessPick(null)}
+        />
       )}
 
-      {/* Modal: enviar encargo */}
       {encOpen && (
-        <div className="modal-backdrop" onClick={() => setEncOpen(false)}>
-          <div className="card modal" onClick={(e) => e.stopPropagation()}>
-            <h3>📜 Enviar un encargo</h3>
-            <p className="muted small">Cuesta {ENCARGO_COST} ✨. Si lo cumple, gana la recompensa y vos ganás +1 de comisión.</p>
-
-            <div className="field">
-              <span>¿A quién?</span>
-              <div className="witness-grid">
-                {others.map((p) => (
-                  <button
-                    key={p.id}
-                    className={`witness-btn ${encTarget?.id === p.id ? 'sel' : ''}`}
-                    onClick={() => setEncTarget(p)}
-                  >
-                    <span className="avatar">{p.avatar}</span>
-                    <span>{p.name}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <label className="field">
-              <span>¿Qué le encargás?</span>
-              <input
-                value={encText}
-                onChange={(e) => setEncText(e.target.value)}
-                placeholder="Ej: Lográ que Cami te choque los cinco"
-                maxLength={120}
-              />
-            </label>
-
-            <label className="field">
-              <span>Recompensa</span>
-              <select className="select" value={encReward} onChange={(e) => setEncReward(Number(e.target.value))}>
-                {[2, 3, 4].map((n) => <option key={n} value={n}>+{n} ✨</option>)}
-              </select>
-            </label>
-
-            {encError && <p className="error">{encError}</p>}
-
-            <div className="row gap">
-              <button className="btn primary" onClick={handleSendEncargo} disabled={encBusy}>
-                {encBusy ? 'Enviando…' : `Enviar (−${ENCARGO_COST} ✨)`}
-              </button>
-              <button className="btn link" onClick={() => setEncOpen(false)}>Cancelar</button>
-            </div>
-          </div>
-        </div>
+        <SendEncargoModal others={others} onSend={handleSendEncargo} onClose={() => setEncOpen(false)} />
       )}
 
-      {/* Toast */}
-      {toast && (
-        <div className="toast" onClick={() => setToast(null)}>{toast.text}</div>
-      )}
+      {toast && <Toast text={toast.text} onClick={dismissToast} />}
 
       {isHost && (
         <footer className="host-footer">
           {!activeEvent && (
-            <button className="btn ghost" onClick={() => triggerRandomEvent(session.code)}>🌩️ Lanzar evento</button>
+            <button className="btn ghost" onClick={() => triggerRandomEvent(code)}>🌩️ Lanzar evento</button>
           )}
-          <button className="btn danger-ghost" onClick={() => endGame(session.code)}>🏁 Terminar la noche</button>
+          <button className="btn danger-ghost" onClick={() => endGame(code)}>🏁 Terminar la noche</button>
         </footer>
       )}
     </div>
