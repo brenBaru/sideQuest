@@ -2,7 +2,8 @@
    SIDEQUEST - Tema "Bordó / Carmesí / Negro"
    UBICACIÓN EN EL PROYECTO:  src/index.css
    ------------------------------------------------------------
-   💡 Variables rápidas de fachada en :root (fuentes, tamaños, aire).
+   Incluye TODO: base + onboarding + doradas + layout responsive.
+   Reemplazá el archivo completo por este.
    ============================================================ */
 :root {
   /* Base oscura */
@@ -22,7 +23,7 @@
   /* Detalles */
   --gold: #d4a24e;
   --text: #fdeef0;
-  --muted: #b8949b;   /* un poco más claro para mejor contraste (WCAG) */
+  --muted: #b8949b;
   --line: #3a1620;
   --danger: #ff6b5e;
   --green: #2cb67d;
@@ -38,9 +39,11 @@
 
   /* Ajustes rápidos de fachada */
   --gap-screen: 18px;
-  --logo-size: 46px;
-  --logo-track: 6px;
+  --logo-size: 38px;
+  --logo-track: 7px;
   --avatar-size: 22px;
+  --screen-w: 480px;      /* ancho base (mobile / formularios) */
+  --screen-w-wide: 900px; /* ancho del juego en desktop */
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -59,9 +62,9 @@ body {
 
 .screen {
   min-height: 100%;
-  max-width: 480px;
+  max-width: var(--screen-w);
   margin: 0 auto;
-  padding: 16px;
+  padding: 16px calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   gap: var(--gap-screen);
@@ -74,8 +77,20 @@ h1, h2, h3, .room-code strong, .code-input, .logo {
   letter-spacing: .5px;
 }
 
+/* -------- Emblema (SVG) -------- */
+.brand-mark {
+  display: block;
+  margin: 0 auto 10px;
+  filter: drop-shadow(0 10px 26px rgba(193,18,47,.4));
+  animation: emblem-float 5s ease-in-out infinite;
+}
+@keyframes emblem-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-5px); }
+}
+
 /* -------- Hero / logo -------- */
-.hero { text-align: center; margin-bottom: 8px; }
+.hero { text-align: center; margin-bottom: 4px; }
 .logo {
   font-size: var(--logo-size);
   letter-spacing: var(--logo-track);
@@ -88,6 +103,9 @@ h1, h2, h3, .room-code strong, .code-input, .logo {
   filter: drop-shadow(0 2px 14px rgba(193,18,47,.45));
 }
 .tagline { color: var(--muted); margin-top: 8px; letter-spacing: .5px; font-size: 15px; font-family: var(--font-body); }
+
+/* Landing: un poco más de aire y centrado agradable */
+.landing .hero { margin-bottom: 10px; }
 
 /* -------- Cards -------- */
 .card {
@@ -129,7 +147,7 @@ h1, h2, h3, .room-code strong, .code-input, .logo {
 .btn.link:hover { color: var(--text); }
 .btn.danger-ghost { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
 
-/* Foco visible para accesibilidad (teclado) */
+/* Foco visible (teclado / accesibilidad) */
 .btn:focus-visible, input:focus-visible, .select:focus-visible, .avatar-option:focus-visible, .witness-btn:focus-visible {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
@@ -206,14 +224,20 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 }
 
 /* -------- Topbar -------- */
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; top: 0; z-index: 20;
+  padding: 10px 2px; margin: -6px 0 0;
+  background: linear-gradient(180deg, rgba(11,6,8,.92) 60%, rgba(11,6,8,0));
+  backdrop-filter: blur(6px);
+}
 .room-code { text-align: right; }
 .room-code strong { font-size: 22px; letter-spacing: 3px; color: var(--gold); }
 .me-badge { display: flex; align-items: center; gap: 10px; }
 .prestige { text-align: right; position: relative; }
 .prestige strong { font-size: 20px; display: block; color: var(--ember); font-family: var(--font-display); }
 
-/* Números flotantes "+X" que suben y desaparecen */
+/* Números flotantes "+X" */
 .float-layer { position: absolute; right: 0; top: 100%; pointer-events: none; }
 .float-num {
   position: absolute; right: 0; top: 0;
@@ -223,6 +247,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 }
 .float-gain { color: var(--gold); }
 .float-ally { color: var(--ember); }
+.float-gold { color: #ffe9a8; }
 @keyframes float-up {
   0%   { transform: translateY(0) scale(.8); opacity: 0; }
   20%  { transform: translateY(-6px) scale(1.1); opacity: 1; }
@@ -273,9 +298,9 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
   from { transform: translateY(8px); opacity: 0; }
   to   { transform: translateY(0); opacity: 1; }
 }
-.quest-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.reward { font-weight: 800; color: var(--ember); font-family: var(--font-display); }
-.reward-old { color: var(--muted); text-decoration: line-through; font-size: 12px; margin-right: 6px; font-weight: 600; }
+.quest-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+.reward { font-weight: 800; color: var(--ember); font-family: var(--font-display); white-space: nowrap; }
+.reward-old { color: var(--muted); text-decoration: line-through; font-size: 12px; margin-right: 8px; font-weight: 600; }
 .quest-text { font-size: 16px; line-height: 1.45; margin-bottom: 12px; }
 .quest-text.small { font-size: 14px; color: var(--muted); }
 .waiting { color: var(--gold); font-weight: 600; }
@@ -293,7 +318,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .tag-movement { background: #331624; color: #e59ac0; }
 .tag-stealth  { background: #241018; color: #d9b8bf; }
 
-/* -------- Encargos (sidequests dirigidas) -------- */
+/* -------- Encargos -------- */
 .card.encargo-card {
   position: relative; overflow: hidden; border-color: var(--gold);
   background:
@@ -319,6 +344,38 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 }
 .sent-text { font-size: 13px; flex: 1; }
 
+/* -------- Doradas -------- */
+.card.golden-card {
+  position: relative; overflow: hidden; border: 1px solid var(--gold);
+  background:
+    radial-gradient(260px 120px at 15% 0%, rgba(212,162,78,.22), transparent 70%),
+    linear-gradient(180deg, #322108 0%, #1c1206 100%);
+  box-shadow: 0 0 0 1px rgba(212,162,78,.35), 0 10px 34px rgba(212,162,78,.20), 0 10px 30px rgba(0,0,0,.5);
+  animation: card-in .35s var(--ease) both, golden-pulse 2.6s ease-in-out infinite;
+}
+.card.golden-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, #ffe9a8, var(--gold), #8a6a2a);
+}
+.card.golden-card::after {
+  content: ''; position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,240,190,.18), transparent);
+  transform: skewX(-18deg); animation: golden-sheen 3.4s ease-in-out infinite; pointer-events: none;
+}
+@keyframes golden-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(212,162,78,.35), 0 10px 34px rgba(212,162,78,.20), 0 10px 30px rgba(0,0,0,.5); }
+  50%      { box-shadow: 0 0 0 1px rgba(212,162,78,.55), 0 12px 40px rgba(212,162,78,.34), 0 10px 30px rgba(0,0,0,.5); }
+}
+@keyframes golden-sheen { 0% { left: -60%; } 55% { left: 130%; } 100% { left: 130%; } }
+.tag-golden { background: linear-gradient(180deg, #ffe9a8, var(--gold)); color: #2a1c05; text-shadow: none; }
+.gold-reward { color: var(--gold); }
+.btn.golden-btn {
+  background: linear-gradient(180deg, #ffe1a0 0%, var(--gold) 55%, #a9803a 100%);
+  color: #2a1c05; box-shadow: 0 6px 18px rgba(212,162,78,.4);
+}
+.btn.golden-btn:hover { filter: brightness(1.06); }
+.golden-hint { text-align: center; color: var(--gold); font-size: 13px; opacity: .85; padding: 2px 0; }
+
 /* -------- Filas / util -------- */
 .row { display: flex; align-items: center; }
 .row.gap { gap: 8px; }
@@ -330,8 +387,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(0,0,0,.7);
   display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
-  backdrop-filter: blur(3px);
-  animation: fade-in .2s ease;
+  backdrop-filter: blur(3px); animation: fade-in .2s ease;
 }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .modal { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; animation: card-in .25s var(--ease) both; }
@@ -352,8 +408,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .rank-row {
   display: flex; align-items: center; gap: 10px;
   background: var(--card); border: 1px solid var(--line);
-  border-radius: 12px; padding: 10px 14px;
-  transition: transform .15s var(--ease);
+  border-radius: 12px; padding: 10px 14px; transition: transform .15s var(--ease);
 }
 .rank-row.is-me { border-color: var(--crimson); box-shadow: 0 0 0 2px rgba(193,18,47,.15); }
 .rank-pos { width: 22px; font-weight: 800; color: var(--gold); font-family: var(--font-display); }
@@ -383,8 +438,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 /* -------- Banner de La Trama -------- */
 .trama-banner {
   display: flex; align-items: center; gap: 12px; border-color: var(--wine);
-  background: linear-gradient(180deg, #2a1220, var(--card));
-  animation: event-in .4s var(--ease);
+  background: linear-gradient(180deg, #2a1220, var(--card)); animation: event-in .4s var(--ease);
 }
 .trama-banner-emoji { font-size: 30px; }
 .trama-banner-body { flex: 1; }
@@ -392,7 +446,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 
 /* -------- Toast -------- */
 .toast {
-  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom)); transform: translateX(-50%);
   max-width: 440px; width: calc(100% - 32px); z-index: 60;
   background: linear-gradient(180deg, var(--wine), var(--bordo-2));
   border: 1px solid var(--gold); color: var(--text);
@@ -433,7 +487,6 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .trama-card.rival.lose { border-color: var(--line); }
 .verdict { font-weight: 800; font-size: 16px; margin-top: 4px; }
 .ember { color: var(--ember); }
-
 .trama-full { text-align: left; }
 .trama-row {
   display: flex; align-items: center; gap: 10px;
@@ -444,116 +497,84 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .trama-links { font-size: 12px; color: var(--muted); text-align: right; }
 .legend { margin-top: 10px; text-align: center; }
 
+/* -------- Onboarding (HowToPlay) -------- */
+.modal.howto { text-align: center; gap: 16px; }
+.howto-body { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 190px; justify-content: center; }
+.howto-emoji { font-size: 52px; filter: drop-shadow(0 6px 16px rgba(212,162,78,.35)); animation: card-in .3s var(--ease) both; }
+.howto-body h3 { color: var(--gold); font-size: 20px; }
+.howto-text { color: var(--text); font-size: 15px; line-height: 1.55; }
+.howto-dots { display: flex; justify-content: center; gap: 8px; }
+.howto-dot { width: 9px; height: 9px; border-radius: 999px; border: none; padding: 0; cursor: pointer; background: var(--line); transition: all .2s var(--ease); }
+.howto-dot.on { background: linear-gradient(180deg, var(--gold), #8a6a2a); transform: scale(1.25); box-shadow: 0 0 0 3px rgba(212,162,78,.18); }
+.howto-nav { justify-content: space-between; }
+.howto-nav .btn { flex: 1; }
+
 /* -------- Varios -------- */
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
 .error { color: var(--danger); font-weight: 600; font-size: 14px; }
 code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-size: 13px; color: var(--gold); }
 
-/* -------- Respeta "reduce motion" (accesibilidad) -------- */
+/* ============================================================
+   📱🖥️  RESPONSIVE
+   - Home/Results (.screen.center): quedan angostos y centrados.
+   - Juego/Lobby (.screen sin .center): se ensanchan en desktop
+     y las sidequests pasan a 2 columnas.
+   ============================================================ */
+
+/* Tablet / desktop: el juego y el lobby aprovechan el ancho */
+@media (min-width: 760px) {
+  .screen:not(.center) {
+    max-width: var(--screen-w-wide);
+    padding-top: 8px;
+  }
+
+  /* Sidequests en 2 columnas */
+  .screen:not(.center) .quest-list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  /* Elementos que deben ocupar el ancho completo dentro de la grilla */
+  .screen:not(.center) .quest-list > .golden-card,
+  .screen:not(.center) .quest-list > .golden-hint,
+  .screen:not(.center) .quest-list > .send-encargo,
+  .screen:not(.center) .quest-list > .sent-list {
+    grid-column: 1 / -1;
+  }
+
+  /* El lobby: la grilla de jugadores respira mejor */
+  .player-grid { gap: 12px; }
+
+  /* Ranking un poco más contenido para que no quede una fila larguísima */
+  .ranking { max-width: 620px; margin: 0 auto; width: 100%; }
+
+  /* Banners y avisos centrados y contenidos en desktop */
+  .event-banner, .trama-banner, .witness-alert, .encargo-card, .tabs, .host-footer {
+    max-width: 720px; margin-left: auto; margin-right: auto; width: 100%;
+  }
+  .topbar { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
+
+  .logo { font-size: 44px; }
+  .brand-mark { margin-bottom: 12px; }
+}
+
+/* Pantallas grandes: logo del home un toque más presente */
+@media (min-width: 1024px) {
+  .landing .brand-mark { transform: scale(1.05); }
+}
+
+/* Mobile chico: ajustes finos de densidad */
+@media (max-width: 380px) {
+  .screen { padding-left: 12px; padding-right: 12px; }
+  .quest-text { font-size: 15px; }
+  .btn { padding: 11px 14px; }
+  .avatar-picker { grid-template-columns: repeat(6, 1fr); }
+}
+
+/* -------- Respeta "reduce motion" -------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
-}
-
-.modal.howto { text-align: center; gap: 16px; }
-
-.howto-body {
-  display: flex; flex-direction: column; align-items: center; gap: 8px;
-  min-height: 190px; justify-content: center;
-}
-.howto-emoji {
-  font-size: 52px;
-  filter: drop-shadow(0 6px 16px rgba(212,162,78,.35));
-  animation: card-in .3s var(--ease) both;
-}
-.howto-body h3 { color: var(--gold); font-size: 20px; }
-.howto-text { color: var(--text); font-size: 15px; line-height: 1.55; }
-
-/* Puntitos de progreso */
-.howto-dots { display: flex; justify-content: center; gap: 8px; }
-.howto-dot {
-  width: 9px; height: 9px; border-radius: 999px;
-  border: none; padding: 0; cursor: pointer;
-  background: var(--line);
-  transition: all .2s var(--ease);
-}
-.howto-dot.on {
-  background: linear-gradient(180deg, var(--gold), #8a6a2a);
-  transform: scale(1.25);
-  box-shadow: 0 0 0 3px rgba(212,162,78,.18);
-}
-
-.howto-nav { justify-content: space-between; }
-.howto-nav .btn { flex: 1; }
-
-/* Card dorada: marco brillante + leve pulso, se siente "carta rara". */
-.card.golden-card {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--gold);
-  background:
-    radial-gradient(260px 120px at 15% 0%, rgba(212,162,78,.22), transparent 70%),
-    linear-gradient(180deg, #322108 0%, #1c1206 100%);
-  box-shadow:
-    0 0 0 1px rgba(212,162,78,.35),
-    0 10px 34px rgba(212,162,78,.20),
-    0 10px 30px rgba(0,0,0,.5);
-  animation: card-in .35s var(--ease) both, golden-pulse 2.6s ease-in-out infinite;
-}
-.card.golden-card::before {
-  content: '';
-  position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
-  background: linear-gradient(180deg, #ffe9a8, var(--gold), #8a6a2a);
-}
-/* Brillo que cruza la card cada tanto */
-.card.golden-card::after {
-  content: '';
-  position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
-  background: linear-gradient(100deg, transparent, rgba(255,240,190,.18), transparent);
-  transform: skewX(-18deg);
-  animation: golden-sheen 3.4s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes golden-pulse {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(212,162,78,.35), 0 10px 34px rgba(212,162,78,.20), 0 10px 30px rgba(0,0,0,.5); }
-  50%      { box-shadow: 0 0 0 1px rgba(212,162,78,.55), 0 12px 40px rgba(212,162,78,.34), 0 10px 30px rgba(0,0,0,.5); }
-}
-@keyframes golden-sheen {
-  0%   { left: -60%; }
-  55%  { left: 130%; }
-  100% { left: 130%; }
-}
-
-/* Tag y recompensa dorados */
-.tag-golden {
-  background: linear-gradient(180deg, #ffe9a8, var(--gold));
-  color: #2a1c05;
-  text-shadow: none;
-}
-.gold-reward { color: var(--gold); }
-
-/* Botón dorado (acción principal de la dorada) */
-.btn.golden-btn {
-  background: linear-gradient(180deg, #ffe1a0 0%, var(--gold) 55%, #a9803a 100%);
-  color: #2a1c05;
-  box-shadow: 0 6px 18px rgba(212,162,78,.4);
-}
-.btn.golden-btn:hover { filter: brightness(1.06); }
-
-/* Float dorado (número "+X" al completar una dorada) */
-.float-gold { color: #ffe9a8; }
-
-/* Pista de progreso hacia la próxima dorada */
-.golden-hint {
-  text-align: center;
-  color: var(--gold);
-  font-size: 13px;
-  opacity: .85;
-  padding: 2px 0;
-}
-
-/* Respeta reduce-motion: sin pulso ni brillo */
-@media (prefers-reduced-motion: reduce) {
-  .card.golden-card { animation: card-in .35s var(--ease) both; }
   .card.golden-card::after { display: none; }
 }

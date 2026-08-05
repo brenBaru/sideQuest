@@ -1,14 +1,12 @@
 // ============================================================
-//  SIDEQUEST - Landing (home: crear / unirse + onboarding)
+//  SIDEQUEST - Landing (home: crear / unirse + emblema SVG)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Landing.jsx
-// ------------------------------------------------------------
-//  El tutorial "¿Cómo se juega?" NO se abre solo: queda como
-//  una opción para quien quiera verlo.
 // ============================================================
 import { useState } from 'react';
 import { createRoom, joinRoom } from '../lib/roomService.js';
 import { AVATARS } from '../lib/helpers.js';
 import HowToPlay from '../components/HowToPlay.jsx';
+import BrandMark from '../components/BrandMark.jsx';
 
 export default function Landing({ onJoined }) {
   const [mode, setMode] = useState(null); // null | 'create' | 'join'
@@ -75,8 +73,9 @@ export default function Landing({ onJoined }) {
   );
 
   return (
-    <div className="screen center">
+    <div className="screen center landing">
       <div className="hero">
+        <BrandMark size={128} />
         <h1 className="logo">SIDEQUEST</h1>
         <p className="tagline">El juego secreto de la noche 🎮</p>
       </div>
