@@ -129,7 +129,14 @@ export const GOLDEN_SIDEQUESTS = [
 ];
 
 // ------------------------------------------------------------
-//  EVENTOS GLOBALES (con efecto real en el puntaje)
+//  EVENTOS GLOBALES (con efecto real en el puntaje / reglas)
+//  Tipos de effect:
+//    tagMultiplier -> multiplica el reward de misiones de ese tag
+//    tagBonus      -> suma un fijo al reward de misiones de ese tag
+//    flatBonus     -> suma un fijo a CUALQUIER misión completada
+//    allyMultiplier-> multiplica el bonus que reciben los aliados
+//    freeSwap      -> cambiar sidequests NO cuesta prestigio
+//    info          -> solo cambia el clima (sin efecto numérico)
 // ------------------------------------------------------------
 export const GLOBAL_EVENTS = [
   {
@@ -139,8 +146,8 @@ export const GLOBAL_EVENTS = [
   },
   {
     id: 'e02', emoji: '🔄', title: 'Reparto libre',
-    text: 'Todos pueden descartar una sidequest y robar otra sin costo. ¡Aprovechen!',
-    effect: { type: 'info' },
+    text: 'Cambiar sidequests es GRATIS mientras dure el evento. ¡Aprovechen!',
+    effect: { type: 'freeSwap' },
   },
   {
     id: 'e03', emoji: '🔥', title: 'Fiebre de riesgo',
@@ -206,4 +213,9 @@ export function rewardWithEvent(quest, activeEvent) {
 export function allyFactorWithEvent(activeEvent) {
   const eff = activeEvent && activeEvent.effect;
   return eff && eff.type === 'allyMultiplier' ? eff.factor : 1;
+}
+
+// ¿El evento activo permite cambiar sidequests gratis? ("Reparto libre")
+export function isFreeSwap(activeEvent) {
+  return !!(activeEvent && activeEvent.effect && activeEvent.effect.type === 'freeSwap');
 }

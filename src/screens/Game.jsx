@@ -25,7 +25,7 @@ import {
   endGame,
 } from '../lib/roomService.js';
 import { ENCARGO_COST, SWAP_COST, GOLDEN_THRESHOLD } from '../lib/constants.js';
-import { rewardWithEvent } from '../data/sidequests.js';
+import { rewardWithEvent, isFreeSwap } from '../data/sidequests.js';
 import { useCountUp, useOnIncrease, vibrate } from '../hooks/useGameFeel.js';
 
 export default function Game({ session, room }) {
@@ -57,6 +57,7 @@ export default function Game({ session, room }) {
   const witnessMode = room?.validationMode === 'witness';
   const tramaOn = room?.tramaEnabled;
   const activeEvent = room?.activeEvent || null;
+  const swapFree = isFreeSwap(activeEvent); // "Reparto libre" -> cambiar es gratis
 
   useEffect(() => subscribePlayer(session.code, session.playerId, setMe), [session]);
   useEffect(() => subscribePlayers(session.code, setPlayers), [session.code]);
@@ -187,9 +188,11 @@ export default function Game({ session, room }) {
 
   const rank = players.findIndex((p) => p.id === session.playerId) + 1;
   const canAffordEncargo = (me.prestige || 0) >= ENCARGO_COST;
-
-  // Pista de progreso hacia la próxima Dorada.
   const toNextGolden = GOLDEN_THRESHOLD - ((me.completed || 0) % GOLDEN_THRESHOLD);
+
+  // Etiqueta del botón "Cambiar": gratis durante Reparto libre.
+  const swapLabel = swapFree ? '🔄 Cambiar (gratis)' : '🔄 Cambiar';
+  const swapTitle = swapFree ? 'Gratis con Reparto libre' : `Cuesta ${SWAP_COST} ✨`;
 
   return (
     <div className="screen">
@@ -280,7 +283,7 @@ export default function Game({ session, room }) {
 
       {tab === 'quests' && (
         <div className="quest-list">
-          {/* ✨ DORADA activa (destacada arriba) */}
+          {/* ✨ DORADA activa */}
           {me.goldenQuest && (
             <div className="card golden-card">
               <div className="quest-head">
@@ -323,8 +326,8 @@ export default function Game({ session, room }) {
                     <button className="btn primary" onClick={() => handleComplete(q)}>
                       {witnessMode ? '👀 Reclamar' : '✅ Completar'}
                     </button>
-                    <button className="btn ghost small" onClick={() => handleSwap(q.id)} title={`Cuesta ${SWAP_COST} ✨`}>
-                      🔄 Cambiar
+                    <button className="btn ghost small" onClick={() => handleSwap(q.id)} title={swapTitle}>
+                      {swapLabel}
                     </button>
                   </div>
                 )}
@@ -332,14 +335,12 @@ export default function Game({ session, room }) {
             );
           })}
 
-          {/* Pista de progreso hacia la próxima Dorada */}
           {!me.goldenQuest && (
             <p className="golden-hint">
               ✨ Faltan {toNextGolden} misión{toNextGolden === 1 ? '' : 'es'} para desbloquear una Dorada
             </p>
           )}
 
-          {/* Enviar un encargo */}
           <button
             className="btn ghost send-encargo"
             onClick={openEncargo}

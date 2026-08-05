@@ -30,6 +30,7 @@ import {
   drawEvent,
   rewardWithEvent,
   allyFactorWithEvent,
+  isFreeSwap,
 } from '../data/sidequests.js';
 import { makeRoomCode, makeId, avatarFor, colorFor } from './helpers.js';
 import {
@@ -94,10 +95,9 @@ export async function joinRoom({ code, name, avatar, isHost = false }) {
     allyId: null,
     rivalId: null,
     sidequests: [],
-    // Doradas
-    goldenQuest: null,   // dorada activa (o null)
-    goldensDone: 0,      // cuántas doradas cumplió
-    goldenDoneIds: [],   // ids ya usados (para no repetir)
+    goldenQuest: null,
+    goldensDone: 0,
+    goldenDoneIds: [],
     joinedAt: serverTimestamp(),
   });
 
@@ -249,8 +249,6 @@ export async function startGame(code) {
 }
 
 // -------------------- Completar (modo confianza) --------------------
-// Aplica prestigio (según evento), roba nueva, y si toca umbral desbloquea
-// una Dorada. Devuelve { gained, unlockedGolden }.
 export async function completeSidequest(code, playerId, questId) {
   let unlockedGolden = null;
 
@@ -281,7 +279,6 @@ export async function completeSidequest(code, playerId, questId) {
       sidequests: [...remaining, fresh],
     };
 
-    // ✨ Desbloqueo de Dorada: al llegar a un múltiplo del umbral, si no hay una activa.
     if (!data.goldenQuest && newCompleted % GOLDEN_THRESHOLD === 0) {
       const golden = drawGolden(data.goldenDoneIds || []);
       if (golden) {
@@ -316,14 +313,11 @@ export async function completeGolden(code, playerId) {
     return g.reward || 5;
   });
 
-  // Una dorada también le da su alegría al aliado secreto.
   if (gained > 0) await applyAllyBonus(code, playerId);
   return gained;
 }
 
 export async function discardGolden(code, playerId) {
-  // Descartar es gratis (sin penalización). La próxima se desbloquea al
-  // volver a alcanzar el umbral de completadas.
   await updateDoc(playerRef(code, playerId), { goldenQuest: null });
 }
 
@@ -349,11 +343,15 @@ async function applyAllyBonus(code, completerId) {
   }
 }
 
-// -------------------- Descartar y robar otra (con costo) --------------------
+// -------------------- Descartar y robar otra (con costo, salvo "Reparto libre") --------------------
+// Cobrar SWAP_COST cierra el exploit de rerollear infinito. PERO si el evento
+// "Reparto libre" (freeSwap) está activo, cambiar es GRATIS.
 export async function swapSidequest(code, playerId, questId) {
   return runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
-    const extraPool = roomSnap.exists() ? roomSnap.data().customQuests || [] : [];
+    const roomData = roomSnap.exists() ? roomSnap.data() : {};
+    const extraPool = roomData.customQuests || [];
+    const cost = isFreeSwap(roomData.activeEvent) ? 0 : SWAP_COST;
 
     const ref = playerRef(code, playerId);
     const snap = await tx.get(ref);
@@ -361,12 +359,12 @@ export async function swapSidequest(code, playerId, questId) {
     const data = snap.data();
     const quests = data.sidequests || [];
     if (!quests.find((q) => q.id === questId)) return false;
-    if ((data.prestige || 0) < SWAP_COST) return false;
+    if ((data.prestige || 0) < cost) return false;
 
     const remaining = quests.filter((q) => q.id !== questId);
     const fresh = drawOne(remaining.map((q) => q.id), extraPool);
     tx.update(ref, {
-      prestige: (data.prestige || 0) - SWAP_COST,
+      prestige: (data.prestige || 0) - cost,
       sidequests: [...remaining, fresh],
     });
     return true;
