@@ -1,25 +1,24 @@
 // ============================================================
-//  SIDEQUEST - Landing (home: crear / unirse)
+//  SIDEQUEST - Landing (home: crear / unirse + onboarding)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Landing.jsx
 // ------------------------------------------------------------
-//  El emblema se muestra SOLO como marca de agua difuminada de
-//  fondo (definida en index.css -> body::before), que se funde
-//  bien con el tema. En el frente va el título en texto con
-//  degradado, que blendea perfecto. Así evitamos el recuadro
-//  blanco del PNG.
+//  El tutorial "¿Cómo se juega?" NO se abre solo: queda como
+//  una opción para quien quiera verlo.
 // ============================================================
 import { useState } from 'react';
 import { createRoom, joinRoom } from '../lib/roomService.js';
 import { AVATARS } from '../lib/helpers.js';
+import HowToPlay from '../components/HowToPlay.jsx';
 
 export default function Landing({ onJoined }) {
   const [mode, setMode] = useState(null); // null | 'create' | 'join'
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
-  const [avatar, setAvatar] = useState(AVATARS[0]); // avatar elegido
+  const [avatar, setAvatar] = useState(AVATARS[0]);
   const [validationMode, setValidationMode] = useState('trust');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showHowTo, setShowHowTo] = useState(false);
 
   async function handleCreate() {
     if (!name.trim()) return setError('Poné tu nombre primero.');
@@ -65,6 +64,7 @@ export default function Landing({ onJoined }) {
             key={a}
             type="button"
             className={`avatar-option ${a === avatar ? 'on' : ''}`}
+            aria-label={`Elegir avatar ${a}`}
             onClick={() => setAvatar(a)}
           >
             {a}
@@ -88,6 +88,9 @@ export default function Landing({ onJoined }) {
           </button>
           <button className="btn ghost big" onClick={() => setMode('join')}>
             Unirme con código
+          </button>
+          <button className="btn link" onClick={() => setShowHowTo(true)}>
+            ❓ ¿Cómo se juega?
           </button>
         </div>
       )}
@@ -174,6 +177,8 @@ export default function Landing({ onJoined }) {
           </button>
         </div>
       )}
+
+      {showHowTo && <HowToPlay onClose={() => setShowHowTo(false)} />}
     </div>
   );
 }
