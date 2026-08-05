@@ -2,11 +2,7 @@
    SIDEQUEST - Tema "Bordó / Carmesí / Negro"
    UBICACIÓN EN EL PROYECTO:  src/index.css
    ------------------------------------------------------------
-   💡 Para ajustar rápido el "aire" de la app tocá estas variables:
-      --gap-screen  -> separación entre bloques
-      --logo-size   -> tamaño del título SIDEQUEST
-      --logo-track  -> espacio entre letras del logo
-      --avatar-size -> tamaño de los emojis de jugador
+   💡 Variables rápidas de fachada en :root (fuentes, tamaños, aire).
    ============================================================ */
 :root {
   /* Base oscura */
@@ -26,17 +22,24 @@
   /* Detalles */
   --gold: #d4a24e;
   --text: #fdeef0;
-  --muted: #b08a92;
+  --muted: #b8949b;   /* un poco más claro para mejor contraste (WCAG) */
   --line: #3a1620;
   --danger: #ff6b5e;
   --green: #2cb67d;
 
   --radius: 16px;
 
-  /* ---- Ajustes rápidos de fachada ---- */
+  /* Fuentes */
+  --font-display: 'Cinzel', Georgia, 'Times New Roman', serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Easing "jugoso" */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  /* Ajustes rápidos de fachada */
   --gap-screen: 18px;
   --logo-size: 46px;
-  --logo-track: 6px;   /* letter-spacing del logo */
+  --logo-track: 6px;
   --avatar-size: 22px;
 }
 
@@ -44,7 +47,7 @@
 html, body, #root { height: 100%; }
 
 body {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   background:
@@ -65,6 +68,12 @@ body {
 }
 .screen.center { justify-content: center; align-items: stretch; }
 
+/* Títulos con la display heráldica */
+h1, h2, h3, .room-code strong, .code-input, .logo {
+  font-family: var(--font-display);
+  letter-spacing: .5px;
+}
+
 /* -------- Hero / logo -------- */
 .hero { text-align: center; margin-bottom: 8px; }
 .logo {
@@ -78,7 +87,7 @@ body {
   -webkit-text-fill-color: transparent;
   filter: drop-shadow(0 2px 14px rgba(193,18,47,.45));
 }
-.tagline { color: var(--muted); margin-top: 8px; letter-spacing: .5px; font-size: 15px; }
+.tagline { color: var(--muted); margin-top: 8px; letter-spacing: .5px; font-size: 15px; font-family: var(--font-body); }
 
 /* -------- Cards -------- */
 .card {
@@ -97,14 +106,15 @@ body {
   border: none;
   border-radius: 12px;
   padding: 12px 16px;
+  font-family: var(--font-body);
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
-  transition: transform .05s ease, filter .15s ease, box-shadow .15s ease;
+  transition: transform .08s var(--ease), filter .15s var(--ease), box-shadow .15s var(--ease);
   color: var(--text);
   letter-spacing: .3px;
 }
-.btn:active { transform: scale(.98); }
+.btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn.big { padding: 15px; font-size: 17px; }
 .btn.small { padding: 9px 12px; font-size: 13px; }
@@ -119,6 +129,12 @@ body {
 .btn.link:hover { color: var(--text); }
 .btn.danger-ghost { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
 
+/* Foco visible para accesibilidad (teclado) */
+.btn:focus-visible, input:focus-visible, .select:focus-visible, .avatar-option:focus-visible, .witness-btn:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
 /* -------- Inputs -------- */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { font-size: 13px; color: var(--muted); font-weight: 600; }
@@ -128,9 +144,10 @@ input, .select {
   border-radius: 12px;
   padding: 13px;
   color: var(--text);
+  font-family: var(--font-body);
   font-size: 16px;
   outline: none;
-  transition: border-color .15s ease, box-shadow .15s ease;
+  transition: border-color .15s var(--ease), box-shadow .15s var(--ease);
 }
 input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px rgba(193,18,47,.18); }
 .select { cursor: pointer; appearance: none; -webkit-appearance: none; }
@@ -153,34 +170,18 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .custom-text { flex: 1; font-size: 13px; line-height: 1.35; }
 
 /* -------- Selector de avatar -------- */
-.avatar-preview {
-  display: flex; justify-content: center; align-items: center;
-  padding: 6px 0 2px;
-}
-.avatar-current {
-  font-size: 44px;
-  filter: drop-shadow(0 4px 12px rgba(193,18,47,.45));
-}
+.avatar-preview { display: flex; justify-content: center; align-items: center; padding: 6px 0 2px; }
+.avatar-current { font-size: 44px; filter: drop-shadow(0 4px 12px rgba(193,18,47,.45)); }
 .avatar-picker {
-  display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  gap: 6px;
-  max-height: 168px;
-  overflow-y: auto;
-  padding: 6px;
-  background: var(--bg-soft);
-  border: 1px solid var(--line);
-  border-radius: 12px;
+  display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px;
+  max-height: 168px; overflow-y: auto; padding: 6px;
+  background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px;
 }
 .avatar-option {
-  aspect-ratio: 1 / 1;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 20px;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  cursor: pointer;
-  transition: transform .08s ease, background .12s ease, border-color .12s ease;
+  aspect-ratio: 1 / 1; display: flex; align-items: center; justify-content: center;
+  font-size: 20px; background: transparent; border: 1px solid transparent;
+  border-radius: 10px; cursor: pointer;
+  transition: transform .08s var(--ease), background .12s var(--ease), border-color .12s var(--ease);
 }
 .avatar-option:hover { background: rgba(193,18,47,.14); }
 .avatar-option:active { transform: scale(.9); }
@@ -195,19 +196,12 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 /* -------- Toggle validación -------- */
 .toggle { display: flex; gap: 8px; }
 .toggle button {
-  flex: 1;
-  background: var(--bg-soft);
-  border: 1px solid var(--line);
-  color: var(--muted);
-  border-radius: 12px;
-  padding: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all .15s ease;
+  flex: 1; background: var(--bg-soft); border: 1px solid var(--line);
+  color: var(--muted); border-radius: 12px; padding: 11px;
+  font-weight: 700; cursor: pointer; transition: all .15s var(--ease);
 }
 .toggle button.on {
-  border-color: var(--crimson);
-  color: var(--text);
+  border-color: var(--crimson); color: var(--text);
   background: linear-gradient(180deg, rgba(193,18,47,.22), rgba(106,15,31,.22));
 }
 
@@ -216,27 +210,36 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .room-code { text-align: right; }
 .room-code strong { font-size: 22px; letter-spacing: 3px; color: var(--gold); }
 .me-badge { display: flex; align-items: center; gap: 10px; }
-.prestige { text-align: right; }
-.prestige strong { font-size: 20px; display: block; color: var(--ember); }
+.prestige { text-align: right; position: relative; }
+.prestige strong { font-size: 20px; display: block; color: var(--ember); font-family: var(--font-display); }
+
+/* Números flotantes "+X" que suben y desaparecen */
+.float-layer { position: absolute; right: 0; top: 100%; pointer-events: none; }
+.float-num {
+  position: absolute; right: 0; top: 0;
+  font-weight: 800; font-size: 18px; white-space: nowrap;
+  animation: float-up 1.1s var(--ease) forwards;
+  text-shadow: 0 2px 10px rgba(0,0,0,.6);
+}
+.float-gain { color: var(--gold); }
+.float-ally { color: var(--ember); }
+@keyframes float-up {
+  0%   { transform: translateY(0) scale(.8); opacity: 0; }
+  20%  { transform: translateY(-6px) scale(1.1); opacity: 1; }
+  100% { transform: translateY(-42px) scale(1); opacity: 0; }
+}
 
 /* -------- Lobby -------- */
 .lobby-hero { text-align: center; }
 .pill {
-  display: inline-block;
-  margin-top: 10px;
-  background: var(--bg-soft);
-  border: 1px solid var(--line);
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 13px;
+  display: inline-block; margin-top: 10px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+  padding: 6px 12px; border-radius: 999px; font-size: 13px;
 }
 .player-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .player-chip {
   display: flex; align-items: center; gap: 8px;
-  background: var(--card);
-  border: 2px solid;
-  border-radius: 999px;
-  padding: 8px 14px;
+  background: var(--card); border: 2px solid; border-radius: 999px; padding: 8px 14px;
 }
 .avatar { font-size: var(--avatar-size); line-height: 1; }
 .avatar.big { font-size: 52px; }
@@ -248,7 +251,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .tabs button {
   flex: 1; background: var(--bg-soft); border: 1px solid var(--line);
   color: var(--muted); padding: 11px; border-radius: 12px;
-  font-weight: 700; cursor: pointer; transition: all .15s ease;
+  font-weight: 700; cursor: pointer; transition: all .15s var(--ease); font-family: var(--font-body);
 }
 .tabs button.on {
   background: linear-gradient(180deg, var(--crimson), var(--bordo));
@@ -258,18 +261,26 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 
 /* -------- Sidequests -------- */
 .quest-list { display: flex; flex-direction: column; gap: 12px; }
-.card.quest { padding: 16px; position: relative; overflow: hidden; }
+.card.quest {
+  padding: 16px; position: relative; overflow: hidden;
+  animation: card-in .35s var(--ease) both;
+}
 .card.quest::before {
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
   background: linear-gradient(180deg, var(--crimson), var(--bordo));
 }
+@keyframes card-in {
+  from { transform: translateY(8px); opacity: 0; }
+  to   { transform: translateY(0); opacity: 1; }
+}
 .quest-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.reward { font-weight: 800; color: var(--ember); }
+.reward { font-weight: 800; color: var(--ember); font-family: var(--font-display); }
+.reward-old { color: var(--muted); text-decoration: line-through; font-size: 12px; margin-right: 6px; font-weight: 600; }
 .quest-text { font-size: 16px; line-height: 1.45; margin-bottom: 12px; }
 .quest-text.small { font-size: 14px; color: var(--muted); }
 .waiting { color: var(--gold); font-weight: 600; }
 
-/* Tags: variantes dentro de la gama cálida */
+/* Tags */
 .tag {
   font-size: 11px; text-transform: uppercase; letter-spacing: 1px;
   padding: 3px 8px; border-radius: 6px; font-weight: 800;
@@ -284,11 +295,11 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 
 /* -------- Encargos (sidequests dirigidas) -------- */
 .card.encargo-card {
-  position: relative; overflow: hidden;
-  border-color: var(--gold);
+  position: relative; overflow: hidden; border-color: var(--gold);
   background:
     radial-gradient(240px 100px at 12% 0%, rgba(212,162,78,.14), transparent 70%),
     linear-gradient(180deg, #2a1c10 0%, var(--card) 100%);
+  animation: card-in .35s var(--ease) both;
 }
 .card.encargo-card::before {
   content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
@@ -320,15 +331,17 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
   position: fixed; inset: 0; background: rgba(0,0,0,.7);
   display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 50;
   backdrop-filter: blur(3px);
+  animation: fade-in .2s ease;
 }
-.modal { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.modal { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 12px; max-height: 88vh; overflow-y: auto; animation: card-in .25s var(--ease) both; }
 .modal h3 { margin-bottom: 2px; }
 .witness-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .witness-btn {
   display: flex; flex-direction: column; align-items: center; gap: 4px;
   background: var(--bg-soft); border: 1px solid var(--line); border-radius: 12px;
   padding: 10px 6px; color: var(--text); cursor: pointer; font-size: 12px; font-weight: 600;
-  transition: all .12s ease;
+  transition: all .12s var(--ease);
 }
 .witness-btn:hover { border-color: var(--crimson); }
 .witness-btn:active { transform: scale(.96); }
@@ -340,24 +353,24 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
   display: flex; align-items: center; gap: 10px;
   background: var(--card); border: 1px solid var(--line);
   border-radius: 12px; padding: 10px 14px;
+  transition: transform .15s var(--ease);
 }
 .rank-row.is-me { border-color: var(--crimson); box-shadow: 0 0 0 2px rgba(193,18,47,.15); }
-.rank-pos { width: 22px; font-weight: 800; color: var(--gold); }
+.rank-pos { width: 22px; font-weight: 800; color: var(--gold); font-family: var(--font-display); }
 .rank-row .pname { flex: 1; }
 .rank-prestige { font-weight: 800; color: var(--ember); }
 
 /* -------- Host footer -------- */
 .host-footer { margin-top: auto; text-align: center; padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
 
-/* -------- Evento global (banner destacado + toast) -------- */
+/* -------- Evento global -------- */
 .event-banner {
-  display: flex; align-items: center; gap: 12px;
-  border-color: var(--gold);
+  display: flex; align-items: center; gap: 12px; border-color: var(--gold);
   background:
     radial-gradient(280px 120px at 15% 0%, rgba(212,162,78,.16), transparent 70%),
     linear-gradient(180deg, #2c1a10 0%, var(--card) 100%);
   box-shadow: 0 8px 26px rgba(212,162,78,.18), 0 10px 30px rgba(0,0,0,.5);
-  animation: event-in .4s ease;
+  animation: event-in .4s var(--ease);
 }
 .event-emoji { font-size: 30px; filter: drop-shadow(0 0 8px rgba(212,162,78,.5)); }
 .event-body { flex: 1; }
@@ -367,36 +380,26 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
   to   { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-/* -------- Banner de La Trama (inicio de partida) -------- */
+/* -------- Banner de La Trama -------- */
 .trama-banner {
-  display: flex; align-items: center; gap: 12px;
-  border-color: var(--wine);
+  display: flex; align-items: center; gap: 12px; border-color: var(--wine);
   background: linear-gradient(180deg, #2a1220, var(--card));
+  animation: event-in .4s var(--ease);
 }
 .trama-banner-emoji { font-size: 30px; }
 .trama-banner-body { flex: 1; }
 .trama-banner-body strong { color: var(--gold); }
 
-/* -------- Toast (aviso de punto de aliado / evento / encargo) -------- */
+/* -------- Toast -------- */
 .toast {
-  position: fixed;
-  left: 50%;
-  bottom: 22px;
-  transform: translateX(-50%);
-  max-width: 440px;
-  width: calc(100% - 32px);
-  z-index: 60;
+  position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+  max-width: 440px; width: calc(100% - 32px); z-index: 60;
   background: linear-gradient(180deg, var(--wine), var(--bordo-2));
-  border: 1px solid var(--gold);
-  color: var(--text);
-  padding: 13px 16px;
-  border-radius: 14px;
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-  box-shadow: 0 12px 30px rgba(0,0,0,.55);
-  cursor: pointer;
-  animation: toast-in .35s ease;
+  border: 1px solid var(--gold); color: var(--text);
+  padding: 13px 16px; border-radius: 14px;
+  font-size: 14px; font-weight: 700; text-align: center;
+  box-shadow: 0 12px 30px rgba(0,0,0,.55); cursor: pointer;
+  animation: toast-in .35s var(--ease);
 }
 @keyframes toast-in {
   from { transform: translate(-50%, 20px); opacity: 0; }
@@ -406,14 +409,13 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 /* -------- Resultados -------- */
 .results { display: flex; flex-direction: column; gap: 16px; text-align: center; }
 .winner-card {
-  display: flex; flex-direction: column; align-items: center; gap: 6px;
-  border-color: var(--gold);
+  display: flex; flex-direction: column; align-items: center; gap: 6px; border-color: var(--gold);
   background:
     radial-gradient(300px 160px at 50% 0%, rgba(212,162,78,.18), transparent 70%),
     linear-gradient(180deg, var(--card-2), var(--card));
 }
 .crown { font-size: 30px; filter: drop-shadow(0 0 10px rgba(212,162,78,.6)); }
-.big-score { font-size: 32px; color: var(--gold); }
+.big-score { font-size: 32px; color: var(--gold); font-family: var(--font-display); }
 .section-title { color: var(--muted); font-size: 15px; }
 .award { font-size: 14px; }
 .next-hint { margin-top: 6px; }
@@ -423,10 +425,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .trama-card { text-align: center; }
 .trama-line { font-size: 15px; margin-bottom: 8px; }
 .trama-emoji { font-size: 20px; }
-.trama-person {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  margin: 6px 0 8px;
-}
+.trama-person { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 6px 0 8px; }
 .trama-person strong { font-size: 20px; }
 .trama-card.ally   { border-color: var(--wine); background: linear-gradient(180deg, #2a1220, var(--card)); }
 .trama-card.helped { border-color: #7a5a2a; background: linear-gradient(180deg, #241a10, var(--card)); }
@@ -450,3 +449,8 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .small { font-size: 13px; }
 .error { color: var(--danger); font-weight: 600; font-size: 14px; }
 code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-size: 13px; color: var(--gold); }
+
+/* -------- Respeta "reduce motion" (accesibilidad) -------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

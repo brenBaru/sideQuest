@@ -31,11 +31,13 @@ import {
   allyFactorWithEvent,
 } from '../data/sidequests.js';
 import { makeRoomCode, makeId, avatarFor, colorFor } from './helpers.js';
-
-const ACTIVE_QUESTS = 3;
-const ALLY_BONUS = 1;      // prestigio base que gana un jugador cuando su aliado completa algo
-const ENCARGO_COST = 2;    // lo que cuesta ENVIAR un encargo
-const ENCARGO_BROKER = 1;  // "comisión" que gana el emisor cuando su encargo se cumple
+import {
+  ACTIVE_QUESTS,
+  ALLY_BONUS,
+  ENCARGO_COST,
+  ENCARGO_BROKER,
+  SWAP_COST,
+} from './constants.js';
 
 // -------------------- Referencias --------------------
 const roomRef = (code) => doc(db, 'rooms', code);
@@ -148,8 +150,6 @@ export async function clearEvent(code) {
 }
 
 // ==================== ENCARGOS (sidequests dirigidas) ====================
-// Un jugador (emisor) gasta ENCARGO_COST de prestigio para enviar un
-// encargo personal a otro jugador (target), con una recompensa.
 export async function sendEncargo(code, emisor, target, text, reward) {
   const clean = (text || '').trim();
   if (!clean) throw new Error('Escribí qué le encargás.');
@@ -182,7 +182,6 @@ export async function sendEncargo(code, emisor, target, text, reward) {
   return encId;
 }
 
-// El destinatario cumple: gana la recompensa; el emisor gana su comisión.
 export async function completeEncargo(code, encargo) {
   await runTransaction(db, async (tx) => {
     const tRef = playerRef(code, encargo.targetId);
@@ -205,7 +204,6 @@ export async function completeEncargo(code, encargo) {
   await deleteDoc(doc(db, 'rooms', code, 'encargos', encargo.id));
 }
 
-// El destinatario pasa: el encargo desaparece (sin reembolso).
 export async function declineEncargo(code, encargoId) {
   await deleteDoc(doc(db, 'rooms', code, 'encargos', encargoId));
 }
@@ -241,8 +239,9 @@ export async function startGame(code) {
 }
 
 // -------------------- Completar (modo confianza) --------------------
+// Devuelve el prestigio ganado (para el feedback en la UI), o 0 si no aplicó.
 export async function completeSidequest(code, playerId, questId) {
-  const didComplete = await runTransaction(db, async (tx) => {
+  const gainedPoints = await runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
     const roomData = roomSnap.exists() ? roomSnap.data() : {};
     const extraPool = roomData.customQuests || [];
@@ -255,7 +254,7 @@ export async function completeSidequest(code, playerId, questId) {
     const data = snap.data();
     const quests = data.sidequests || [];
     const quest = quests.find((q) => q.id === questId);
-    if (!quest) return false;
+    if (!quest) return 0;
 
     const gained = rewardWithEvent(quest, activeEvent);
     const remaining = quests.filter((q) => q.id !== questId);
@@ -267,11 +266,11 @@ export async function completeSidequest(code, playerId, questId) {
       completed: (data.completed || 0) + 1,
       sidequests: [...remaining, fresh],
     });
-    return true;
+    return gained;
   });
 
-  if (didComplete) await applyAllyBonus(code, playerId);
-  return didComplete;
+  if (gainedPoints > 0) await applyAllyBonus(code, playerId);
+  return gainedPoints;
 }
 
 async function applyAllyBonus(code, completerId) {
@@ -291,26 +290,35 @@ async function applyAllyBonus(code, completerId) {
         });
       })
     );
-  } catch {
+  } catch (err) {
     // El bonus de aliado es "extra": si algo falla, no rompemos la jugada principal.
+    console.warn('applyAllyBonus falló (no crítico):', err);
   }
 }
 
-// -------------------- Descartar y robar otra --------------------
+// -------------------- Descartar y robar otra (con costo) --------------------
+// Cobrar SWAP_COST cierra el exploit de rerollear infinito hasta una misión fácil.
+// Devuelve true si se pudo cambiar; false si faltó prestigio.
 export async function swapSidequest(code, playerId, questId) {
-  await runTransaction(db, async (tx) => {
+  return runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
     const extraPool = roomSnap.exists() ? roomSnap.data().customQuests || [] : [];
 
     const ref = playerRef(code, playerId);
     const snap = await tx.get(ref);
-    if (!snap.exists()) return;
+    if (!snap.exists()) return false;
     const data = snap.data();
     const quests = data.sidequests || [];
-    if (!quests.find((q) => q.id === questId)) return;
+    if (!quests.find((q) => q.id === questId)) return false;
+    if ((data.prestige || 0) < SWAP_COST) return false; // sin fondos: no cambia
+
     const remaining = quests.filter((q) => q.id !== questId);
     const fresh = drawOne(remaining.map((q) => q.id), extraPool);
-    tx.update(ref, { sidequests: [...remaining, fresh] });
+    tx.update(ref, {
+      prestige: (data.prestige || 0) - SWAP_COST,
+      sidequests: [...remaining, fresh],
+    });
+    return true;
   });
 }
 
@@ -369,13 +377,11 @@ export function subscribePendingByMe(code, myId, cb) {
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
 }
 
-// Encargos que ME llegaron (soy el destinatario).
 export function subscribeEncargosForMe(code, myId, cb) {
   const q = query(encargosCol(code), where('targetId', '==', myId));
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
 }
 
-// Encargos que YO envié (para ver "esperando que lo cumpla").
 export function subscribeEncargosByMe(code, myId, cb) {
   const q = query(encargosCol(code), where('emisorId', '==', myId));
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));

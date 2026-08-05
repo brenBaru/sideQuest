@@ -1,6 +1,10 @@
 // ============================================================
 //  SIDEQUEST - Game (juego + La Trama + eventos + encargos)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
+// ------------------------------------------------------------
+//  Quick wins integrados: contador animado de prestigio,
+//  número flotante "+X" al completar, reward efectivo según
+//  evento activo, y haptics.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -22,8 +26,9 @@ import {
   declineEncargo,
   endGame,
 } from '../lib/roomService.js';
-
-const ENCARGO_COST = 2; // debe coincidir con roomService
+import { ENCARGO_COST, SWAP_COST } from '../lib/constants.js';
+import { rewardWithEvent } from '../data/sidequests.js';
+import { useCountUp, useOnIncrease, vibrate } from '../hooks/useGameFeel.js';
 
 export default function Game({ session, room }) {
   const [me, setMe] = useState(null);
@@ -32,10 +37,15 @@ export default function Game({ session, room }) {
   const [pendingByMe, setPendingByMe] = useState([]);
   const [encargosForMe, setEncargosForMe] = useState([]);
   const [encargosByMe, setEncargosByMe] = useState([]);
-  const [tab, setTab] = useState('quests'); // quests | ranking
+  const [tab, setTab] = useState('quests');
   const [witnessPick, setWitnessPick] = useState(null);
 
-  // ---- Modal de enviar encargo ----
+  // Feedback visual
+  const [toast, setToast] = useState(null);
+  const [floats, setFloats] = useState([]); // números "+X" flotantes
+  const toastTimer = useRef(null);
+
+  // Modal de enviar encargo
   const [encOpen, setEncOpen] = useState(false);
   const [encTarget, setEncTarget] = useState(null);
   const [encText, setEncText] = useState('');
@@ -43,14 +53,8 @@ export default function Game({ session, room }) {
   const [encBusy, setEncBusy] = useState(false);
   const [encError, setEncError] = useState('');
 
-  // ---- La Trama / eventos: banners + toasts ----
   const bannerKey = `sq_trama_seen_${session.code}`;
   const [showTramaBanner, setShowTramaBanner] = useState(false);
-  const [toast, setToast] = useState(null);
-  const prevAllyBonus = useRef(null);
-  const prevEventId = useRef(null);
-  const prevEncCount = useRef(null);
-  const toastTimer = useRef(null);
 
   const witnessMode = room?.validationMode === 'witness';
   const tramaOn = room?.tramaEnabled;
@@ -72,38 +76,35 @@ export default function Game({ session, room }) {
     setShowTramaBanner(false);
   }
 
+  // ✨ Prestigio animado (count-up).
+  const prestige = me?.prestige || 0;
+  const shownPrestige = useCountUp(prestige);
+
   // 🕵️ Aviso cuando tu aliado te sumó puntos.
-  useEffect(() => {
-    if (!me) return;
-    const current = me.allyBonus || 0;
-    if (prevAllyBonus.current === null) { prevAllyBonus.current = current; return; }
-    if (current > prevAllyBonus.current) {
-      const delta = current - prevAllyBonus.current;
-      showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
-    }
-    prevAllyBonus.current = current;
-  }, [me?.allyBonus]);
+  useOnIncrease(me?.allyBonus || 0, (delta) => {
+    showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
+    spawnFloat(`+${delta}`, 'ally');
+    vibrate(10);
+  });
+
+  // 📜 Aviso cuando te llega un encargo nuevo.
+  useOnIncrease(encargosForMe.length, () => {
+    const last = encargosForMe[encargosForMe.length - 1];
+    showToast(`📜 ${last?.emisorName || 'Alguien'} te mandó un encargo · +${last?.reward || 2} ✨`, 6000);
+    vibrate([10, 40, 10]);
+  });
 
   // 🌩️ Aviso cuando aparece un evento global nuevo.
+  const prevEventId = useRef(null);
   useEffect(() => {
     const id = activeEvent?.id || null;
     if (prevEventId.current === null) { prevEventId.current = id; return; }
     if (id && id !== prevEventId.current) {
       showToast(`${activeEvent.emoji} ¡EVENTO! ${activeEvent.title} — ${activeEvent.text}`, 7000);
+      vibrate([20, 60, 20]);
     }
     prevEventId.current = id;
   }, [activeEvent?.id]);
-
-  // 📜 Aviso cuando te llega un encargo nuevo.
-  useEffect(() => {
-    const count = encargosForMe.length;
-    if (prevEncCount.current === null) { prevEncCount.current = count; return; }
-    if (count > prevEncCount.current) {
-      const last = encargosForMe[encargosForMe.length - 1];
-      showToast(`📜 ${last?.emisorName || 'Alguien'} te mandó un encargo · +${last?.reward || 2} ✨`, 6000);
-    }
-    prevEncCount.current = count;
-  }, [encargosForMe.length]);
 
   function showToast(text, ms = 5000) {
     setToast({ text });
@@ -111,13 +112,33 @@ export default function Game({ session, room }) {
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }
 
+  // Genera un número flotante que sube y desaparece.
+  function spawnFloat(text, kind = 'gain') {
+    const id = Math.random().toString(36).slice(2);
+    setFloats((f) => [...f, { id, text, kind }]);
+    setTimeout(() => setFloats((f) => f.filter((x) => x.id !== id)), 1100);
+  }
+
   const isHost = me?.isHost;
   const others = useMemo(() => players.filter((p) => p.id !== session.playerId), [players, session.playerId]);
   const pendingQuestIds = useMemo(() => pendingByMe.map((p) => p.questId), [pendingByMe]);
 
   async function handleComplete(quest) {
-    if (witnessMode) setWitnessPick(quest);
-    else await completeSidequest(session.code, session.playerId, quest.id);
+    if (witnessMode) {
+      setWitnessPick(quest);
+    } else {
+      // Feedback inmediato (optimista): mostramos el "+X" al toque.
+      const preview = rewardWithEvent(quest, activeEvent);
+      spawnFloat(`+${preview}`, 'gain');
+      vibrate(15);
+      await completeSidequest(session.code, session.playerId, quest.id);
+    }
+  }
+
+  async function handleSwap(questId) {
+    const ok = await swapSidequest(session.code, session.playerId, questId);
+    if (!ok) showToast(`🔄 Cambiar cuesta ${SWAP_COST} ✨ y no te alcanza.`, 3500);
+    else vibrate(8);
   }
 
   async function pickWitness(witness) {
@@ -171,7 +192,13 @@ export default function Game({ session, room }) {
         </div>
         <div className="prestige">
           <span className="muted small">Prestigio</span>
-          <strong>{me.prestige} ✨</strong>
+          <strong>{shownPrestige} ✨</strong>
+          {/* Números flotantes "+X" */}
+          <div className="float-layer">
+            {floats.map((f) => (
+              <span key={f.id} className={`float-num float-${f.kind}`}>{f.text} ✨</span>
+            ))}
+          </div>
         </div>
       </header>
 
@@ -213,7 +240,7 @@ export default function Game({ session, room }) {
           </div>
           <p className="quest-text">{enc.text}</p>
           <div className="row gap">
-            <button className="btn primary" onClick={() => completeEncargo(session.code, enc)}>
+            <button className="btn primary" onClick={() => { spawnFloat(`+${enc.reward}`, 'gain'); vibrate(15); completeEncargo(session.code, enc); }}>
               ✅ Lo cumplí
             </button>
             <button className="btn ghost small" onClick={() => declineEncargo(session.code, enc.id)}>
@@ -243,13 +270,18 @@ export default function Game({ session, room }) {
 
       {tab === 'quests' && (
         <div className="quest-list">
-          {(me.sidequests || []).map((q) => {
+          {(me.sidequests || []).map((q, idx) => {
             const waiting = pendingQuestIds.includes(q.id);
+            const effective = rewardWithEvent(q, activeEvent);
+            const boosted = effective !== (q.reward || 1);
             return (
-              <div className="card quest" key={q.id}>
+              <div className="card quest" key={q.id} style={{ animationDelay: `${idx * 60}ms` }}>
                 <div className="quest-head">
                   <span className={`tag tag-${q.tag}`}>{q.tag}{q.custom ? ' ✍️' : ''}</span>
-                  <span className="reward">+{q.reward} ✨</span>
+                  <span className="reward">
+                    {boosted && <span className="reward-old">+{q.reward}</span>}
+                    +{effective} ✨
+                  </span>
                 </div>
                 <p className="quest-text">{q.text}</p>
                 {waiting ? (
@@ -259,7 +291,7 @@ export default function Game({ session, room }) {
                     <button className="btn primary" onClick={() => handleComplete(q)}>
                       {witnessMode ? '👀 Reclamar' : '✅ Completar'}
                     </button>
-                    <button className="btn ghost small" onClick={() => swapSidequest(session.code, session.playerId, q.id)}>
+                    <button className="btn ghost small" onClick={() => handleSwap(q.id)} title={`Cuesta ${SWAP_COST} ✨`}>
                       🔄 Cambiar
                     </button>
                   </div>
@@ -278,7 +310,7 @@ export default function Game({ session, room }) {
             📜 Enviar un encargo {canAffordEncargo ? `(cuesta ${ENCARGO_COST} ✨)` : `(te faltan ✨)`}
           </button>
 
-          {/* Encargos que envié, esperando respuesta */}
+          {/* Encargos que envié */}
           {encargosByMe.length > 0 && (
             <div className="sent-list">
               <p className="muted small">Encargos que enviaste:</p>
