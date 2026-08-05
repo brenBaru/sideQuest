@@ -2,6 +2,11 @@ rules_version = '2';
 
 // Reglas simples para una game night entre amigos (sin login).
 // Cualquiera con el código de sala puede leer/escribir esa sala.
+//
+// El comodín {document=**} cubre TODAS las subcolecciones de la sala
+// (players, pending, encargos y cualquiera futura), así no hay que
+// tocar las reglas cada vez que sumamos una función nueva.
+//
 // Para un evento privado entre conocidos alcanza; si querés más
 // seguridad, luego sumamos Firebase Auth anónimo.
 service cloud.firestore {
@@ -9,11 +14,7 @@ service cloud.firestore {
     match /rooms/{code} {
       allow read, write: if true;
 
-      match /players/{playerId} {
-        allow read, write: if true;
-      }
-
-      match /pending/{pendingId} {
+      match /{document=**} {
         allow read, write: if true;
       }
     }
