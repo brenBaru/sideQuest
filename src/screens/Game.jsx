@@ -1,10 +1,6 @@
 // ============================================================
-//  SIDEQUEST - Game (juego + La Trama + eventos + encargos)
+//  SIDEQUEST - Game (juego + La Trama + eventos + encargos + doradas)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
-// ------------------------------------------------------------
-//  Quick wins integrados: contador animado de prestigio,
-//  número flotante "+X" al completar, reward efectivo según
-//  evento activo, y haptics.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -24,9 +20,11 @@ import {
   sendEncargo,
   completeEncargo,
   declineEncargo,
+  completeGolden,
+  discardGolden,
   endGame,
 } from '../lib/roomService.js';
-import { ENCARGO_COST, SWAP_COST } from '../lib/constants.js';
+import { ENCARGO_COST, SWAP_COST, GOLDEN_THRESHOLD } from '../lib/constants.js';
 import { rewardWithEvent } from '../data/sidequests.js';
 import { useCountUp, useOnIncrease, vibrate } from '../hooks/useGameFeel.js';
 
@@ -42,7 +40,7 @@ export default function Game({ session, room }) {
 
   // Feedback visual
   const [toast, setToast] = useState(null);
-  const [floats, setFloats] = useState([]); // números "+X" flotantes
+  const [floats, setFloats] = useState([]);
   const toastTimer = useRef(null);
 
   // Modal de enviar encargo
@@ -94,6 +92,18 @@ export default function Game({ session, room }) {
     vibrate([10, 40, 10]);
   });
 
+  // ✨ Aviso cuando se desbloquea una Dorada.
+  const prevGoldenId = useRef(null);
+  useEffect(() => {
+    const id = me?.goldenQuest?.id || null;
+    if (prevGoldenId.current === null) { prevGoldenId.current = id; return; }
+    if (id && id !== prevGoldenId.current) {
+      showToast('✨ ¡Desbloqueaste una Sidequest DORADA! Una misión épica te espera.', 6500);
+      vibrate([15, 50, 15]);
+    }
+    prevGoldenId.current = id;
+  }, [me?.goldenQuest?.id]);
+
   // 🌩️ Aviso cuando aparece un evento global nuevo.
   const prevEventId = useRef(null);
   useEffect(() => {
@@ -112,7 +122,6 @@ export default function Game({ session, room }) {
     toastTimer.current = setTimeout(() => setToast(null), ms);
   }
 
-  // Genera un número flotante que sube y desaparece.
   function spawnFloat(text, kind = 'gain') {
     const id = Math.random().toString(36).slice(2);
     setFloats((f) => [...f, { id, text, kind }]);
@@ -127,7 +136,6 @@ export default function Game({ session, room }) {
     if (witnessMode) {
       setWitnessPick(quest);
     } else {
-      // Feedback inmediato (optimista): mostramos el "+X" al toque.
       const preview = rewardWithEvent(quest, activeEvent);
       spawnFloat(`+${preview}`, 'gain');
       vibrate(15);
@@ -180,6 +188,9 @@ export default function Game({ session, room }) {
   const rank = players.findIndex((p) => p.id === session.playerId) + 1;
   const canAffordEncargo = (me.prestige || 0) >= ENCARGO_COST;
 
+  // Pista de progreso hacia la próxima Dorada.
+  const toNextGolden = GOLDEN_THRESHOLD - ((me.completed || 0) % GOLDEN_THRESHOLD);
+
   return (
     <div className="screen">
       <header className="topbar">
@@ -193,7 +204,6 @@ export default function Game({ session, room }) {
         <div className="prestige">
           <span className="muted small">Prestigio</span>
           <strong>{shownPrestige} ✨</strong>
-          {/* Números flotantes "+X" */}
           <div className="float-layer">
             {floats.map((f) => (
               <span key={f.id} className={`float-num float-${f.kind}`}>{f.text} ✨</span>
@@ -270,6 +280,28 @@ export default function Game({ session, room }) {
 
       {tab === 'quests' && (
         <div className="quest-list">
+          {/* ✨ DORADA activa (destacada arriba) */}
+          {me.goldenQuest && (
+            <div className="card golden-card">
+              <div className="quest-head">
+                <span className="tag tag-golden">✨ DORADA</span>
+                <span className="reward gold-reward">+{me.goldenQuest.reward} ✨</span>
+              </div>
+              <p className="quest-text">{me.goldenQuest.text}</p>
+              <div className="row gap">
+                <button
+                  className="btn golden-btn"
+                  onClick={() => { spawnFloat(`+${me.goldenQuest.reward}`, 'gold'); vibrate([15, 40, 15]); completeGolden(session.code, session.playerId); }}
+                >
+                  ✨ ¡Lo logré!
+                </button>
+                <button className="btn ghost small" onClick={() => discardGolden(session.code, session.playerId)}>
+                  Descartar
+                </button>
+              </div>
+            </div>
+          )}
+
           {(me.sidequests || []).map((q, idx) => {
             const waiting = pendingQuestIds.includes(q.id);
             const effective = rewardWithEvent(q, activeEvent);
@@ -300,6 +332,13 @@ export default function Game({ session, room }) {
             );
           })}
 
+          {/* Pista de progreso hacia la próxima Dorada */}
+          {!me.goldenQuest && (
+            <p className="golden-hint">
+              ✨ Faltan {toNextGolden} misión{toNextGolden === 1 ? '' : 'es'} para desbloquear una Dorada
+            </p>
+          )}
+
           {/* Enviar un encargo */}
           <button
             className="btn ghost send-encargo"
@@ -310,7 +349,6 @@ export default function Game({ session, room }) {
             📜 Enviar un encargo {canAffordEncargo ? `(cuesta ${ENCARGO_COST} ✨)` : `(te faltan ✨)`}
           </button>
 
-          {/* Encargos que envié */}
           {encargosByMe.length > 0 && (
             <div className="sent-list">
               <p className="muted small">Encargos que enviaste:</p>

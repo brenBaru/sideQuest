@@ -485,3 +485,75 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
 
 .howto-nav { justify-content: space-between; }
 .howto-nav .btn { flex: 1; }
+
+/* Card dorada: marco brillante + leve pulso, se siente "carta rara". */
+.card.golden-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--gold);
+  background:
+    radial-gradient(260px 120px at 15% 0%, rgba(212,162,78,.22), transparent 70%),
+    linear-gradient(180deg, #322108 0%, #1c1206 100%);
+  box-shadow:
+    0 0 0 1px rgba(212,162,78,.35),
+    0 10px 34px rgba(212,162,78,.20),
+    0 10px 30px rgba(0,0,0,.5);
+  animation: card-in .35s var(--ease) both, golden-pulse 2.6s ease-in-out infinite;
+}
+.card.golden-card::before {
+  content: '';
+  position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: linear-gradient(180deg, #ffe9a8, var(--gold), #8a6a2a);
+}
+/* Brillo que cruza la card cada tanto */
+.card.golden-card::after {
+  content: '';
+  position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,240,190,.18), transparent);
+  transform: skewX(-18deg);
+  animation: golden-sheen 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes golden-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(212,162,78,.35), 0 10px 34px rgba(212,162,78,.20), 0 10px 30px rgba(0,0,0,.5); }
+  50%      { box-shadow: 0 0 0 1px rgba(212,162,78,.55), 0 12px 40px rgba(212,162,78,.34), 0 10px 30px rgba(0,0,0,.5); }
+}
+@keyframes golden-sheen {
+  0%   { left: -60%; }
+  55%  { left: 130%; }
+  100% { left: 130%; }
+}
+
+/* Tag y recompensa dorados */
+.tag-golden {
+  background: linear-gradient(180deg, #ffe9a8, var(--gold));
+  color: #2a1c05;
+  text-shadow: none;
+}
+.gold-reward { color: var(--gold); }
+
+/* Botón dorado (acción principal de la dorada) */
+.btn.golden-btn {
+  background: linear-gradient(180deg, #ffe1a0 0%, var(--gold) 55%, #a9803a 100%);
+  color: #2a1c05;
+  box-shadow: 0 6px 18px rgba(212,162,78,.4);
+}
+.btn.golden-btn:hover { filter: brightness(1.06); }
+
+/* Float dorado (número "+X" al completar una dorada) */
+.float-gold { color: #ffe9a8; }
+
+/* Pista de progreso hacia la próxima dorada */
+.golden-hint {
+  text-align: center;
+  color: var(--gold);
+  font-size: 13px;
+  opacity: .85;
+  padding: 2px 0;
+}
+
+/* Respeta reduce-motion: sin pulso ni brillo */
+@media (prefers-reduced-motion: reduce) {
+  .card.golden-card { animation: card-in .35s var(--ease) both; }
+  .card.golden-card::after { display: none; }
+}

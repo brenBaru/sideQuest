@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - roomService (sala + La Trama + custom + eventos + encargos)
+//  SIDEQUEST - roomService (sala + La Trama + custom + eventos + encargos + doradas)
 //  UBICACIÓN EN EL PROYECTO:  src/lib/roomService.js
 // ============================================================
 //  Toda la conversación con Firebase en un solo lugar.
@@ -26,6 +26,7 @@ import { db } from '../firebase.js';
 import {
   drawSidequests,
   drawOne,
+  drawGolden,
   drawEvent,
   rewardWithEvent,
   allyFactorWithEvent,
@@ -37,6 +38,7 @@ import {
   ENCARGO_COST,
   ENCARGO_BROKER,
   SWAP_COST,
+  GOLDEN_THRESHOLD,
 } from './constants.js';
 
 // -------------------- Referencias --------------------
@@ -92,6 +94,10 @@ export async function joinRoom({ code, name, avatar, isHost = false }) {
     allyId: null,
     rivalId: null,
     sidequests: [],
+    // Doradas
+    goldenQuest: null,   // dorada activa (o null)
+    goldensDone: 0,      // cuántas doradas cumplió
+    goldenDoneIds: [],   // ids ya usados (para no repetir)
     joinedAt: serverTimestamp(),
   });
 
@@ -226,6 +232,10 @@ export async function startGame(code) {
         allyId,
         rivalId,
         allyBonus: 0,
+        completed: 0,
+        goldenQuest: null,
+        goldensDone: 0,
+        goldenDoneIds: [],
       });
     })
   );
@@ -239,9 +249,12 @@ export async function startGame(code) {
 }
 
 // -------------------- Completar (modo confianza) --------------------
-// Devuelve el prestigio ganado (para el feedback en la UI), o 0 si no aplicó.
+// Aplica prestigio (según evento), roba nueva, y si toca umbral desbloquea
+// una Dorada. Devuelve { gained, unlockedGolden }.
 export async function completeSidequest(code, playerId, questId) {
-  const gainedPoints = await runTransaction(db, async (tx) => {
+  let unlockedGolden = null;
+
+  const gained = await runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
     const roomData = roomSnap.exists() ? roomSnap.data() : {};
     const extraPool = roomData.customQuests || [];
@@ -256,21 +269,62 @@ export async function completeSidequest(code, playerId, questId) {
     const quest = quests.find((q) => q.id === questId);
     if (!quest) return 0;
 
-    const gained = rewardWithEvent(quest, activeEvent);
+    const points = rewardWithEvent(quest, activeEvent);
     const remaining = quests.filter((q) => q.id !== questId);
     const excludeIds = remaining.map((q) => q.id);
     const fresh = drawOne(excludeIds, extraPool);
+    const newCompleted = (data.completed || 0) + 1;
 
-    tx.update(ref, {
-      prestige: (data.prestige || 0) + gained,
-      completed: (data.completed || 0) + 1,
+    const update = {
+      prestige: (data.prestige || 0) + points,
+      completed: newCompleted,
       sidequests: [...remaining, fresh],
-    });
-    return gained;
+    };
+
+    // ✨ Desbloqueo de Dorada: al llegar a un múltiplo del umbral, si no hay una activa.
+    if (!data.goldenQuest && newCompleted % GOLDEN_THRESHOLD === 0) {
+      const golden = drawGolden(data.goldenDoneIds || []);
+      if (golden) {
+        update.goldenQuest = golden;
+        unlockedGolden = golden;
+      }
+    }
+
+    tx.update(ref, update);
+    return points;
   });
 
-  if (gainedPoints > 0) await applyAllyBonus(code, playerId);
-  return gainedPoints;
+  if (gained > 0) await applyAllyBonus(code, playerId);
+  return { gained, unlockedGolden };
+}
+
+// -------------------- Doradas: completar / descartar --------------------
+export async function completeGolden(code, playerId) {
+  const gained = await runTransaction(db, async (tx) => {
+    const ref = playerRef(code, playerId);
+    const snap = await tx.get(ref);
+    if (!snap.exists()) return 0;
+    const data = snap.data();
+    const g = data.goldenQuest;
+    if (!g) return 0;
+    tx.update(ref, {
+      prestige: (data.prestige || 0) + (g.reward || 5),
+      goldensDone: (data.goldensDone || 0) + 1,
+      goldenDoneIds: [...(data.goldenDoneIds || []), g.id],
+      goldenQuest: null,
+    });
+    return g.reward || 5;
+  });
+
+  // Una dorada también le da su alegría al aliado secreto.
+  if (gained > 0) await applyAllyBonus(code, playerId);
+  return gained;
+}
+
+export async function discardGolden(code, playerId) {
+  // Descartar es gratis (sin penalización). La próxima se desbloquea al
+  // volver a alcanzar el umbral de completadas.
+  await updateDoc(playerRef(code, playerId), { goldenQuest: null });
 }
 
 async function applyAllyBonus(code, completerId) {
@@ -291,14 +345,11 @@ async function applyAllyBonus(code, completerId) {
       })
     );
   } catch (err) {
-    // El bonus de aliado es "extra": si algo falla, no rompemos la jugada principal.
     console.warn('applyAllyBonus falló (no crítico):', err);
   }
 }
 
 // -------------------- Descartar y robar otra (con costo) --------------------
-// Cobrar SWAP_COST cierra el exploit de rerollear infinito hasta una misión fácil.
-// Devuelve true si se pudo cambiar; false si faltó prestigio.
 export async function swapSidequest(code, playerId, questId) {
   return runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
@@ -310,7 +361,7 @@ export async function swapSidequest(code, playerId, questId) {
     const data = snap.data();
     const quests = data.sidequests || [];
     if (!quests.find((q) => q.id === questId)) return false;
-    if ((data.prestige || 0) < SWAP_COST) return false; // sin fondos: no cambia
+    if ((data.prestige || 0) < SWAP_COST) return false;
 
     const remaining = quests.filter((q) => q.id !== questId);
     const fresh = drawOne(remaining.map((q) => q.id), extraPool);

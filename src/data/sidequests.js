@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - Catálogo de misiones (72 base + misiones de la sala)
+//  SIDEQUEST - Catálogo de misiones (72 base + doradas + misiones de sala)
 //  UBICACIÓN EN EL PROYECTO:  src/data/sidequests.js
 // ============================================================
 // tag: define el "sabor" de la misión. reward: prestigio que otorga.
@@ -102,59 +102,58 @@ export const SIDEQUESTS = [
   { id: 'r12', text: 'Hacé un anuncio dramático de 10 segundos y que todos te presten atención.', tag: 'risk', reward: 3 },
 ];
 
-// Sidequests "épicas" que se desbloquean encadenando (iteración futura).
+// ------------------------------------------------------------
+//  ✨ SIDEQUESTS DORADAS (épicas)
+//  Se DESBLOQUEAN encadenando misiones normales (no salen al azar).
+//  Son grandes, visibles y grupales. Valen 5-6 de prestigio.
+//
+//  👉 PARA AGREGAR LAS TUYAS: sumá objetos a este array con un
+//     id único (seguí g16, g17...), tu texto, un tag y reward 5 o 6.
+// ------------------------------------------------------------
 export const GOLDEN_SIDEQUESTS = [
   { id: 'g01', text: 'Lográ que tres personas usen una palabra inventada por vos durante la noche.', tag: 'stealth', reward: 6 },
   { id: 'g02', text: 'Conseguí que, sin proponerlo directamente, el grupo arme una foto grupal.', tag: 'stealth', reward: 5 },
   { id: 'g03', text: 'Cerrá un trato a tres bandas (tres personas involucradas).', tag: 'trade', reward: 6 },
   { id: 'g04', text: 'Organizá una partida entera de un juego nuevo de principio a fin.', tag: 'risk', reward: 6 },
   { id: 'g05', text: 'Lográ que todos, en algún momento, se cambien de lugar al menos una vez.', tag: 'movement', reward: 5 },
+  { id: 'g06', text: 'Conseguí que el grupo invente una regla nueva y la use el resto de la noche.', tag: 'risk', reward: 6 },
+  { id: 'g07', text: 'Lográ que cuatro personas distintas te choquen los cinco en la misma partida.', tag: 'social', reward: 5 },
+  { id: 'g08', text: 'Hacé que el grupo entero te aplauda por algo (lo que sea).', tag: 'risk', reward: 5 },
+  { id: 'g09', text: 'Armá un torneo improvisado de algún juego y que se dispute hasta un ganador.', tag: 'risk', reward: 6 },
+  { id: 'g10', text: 'Conseguí que tres personas cuenten una anécdota, una tras otra.', tag: 'social', reward: 5 },
+  { id: 'g11', text: 'Lográ que el grupo entero brinde exactamente al mismo tiempo.', tag: 'coop', reward: 6 },
+  { id: 'g12', text: 'Convencé a todo el grupo de jugar un juego que propongas vos.', tag: 'trade', reward: 6 },
+  { id: 'g13', text: 'Hacé que dos personas que casi no hablaron entre sí armen un dúo o alianza.', tag: 'coop', reward: 6 },
+  { id: 'g14', text: 'Lográ que alguien más invente una sidequest y la carguen en la app.', tag: 'social', reward: 5 },
+  { id: 'g15', text: 'Conseguí que el grupo te elija "MVP" (mejor jugador) de una partida.', tag: 'risk', reward: 5 },
 ];
 
 // ------------------------------------------------------------
-//  EVENTOS GLOBALES
-//  Cada uno tiene un `effect` que la app aplica automáticamente
-//  al puntuar, mientras el evento está activo:
-//   - tagMultiplier: multiplica el reward de misiones de ese tag
-//   - tagBonus:      suma un fijo al reward de misiones de ese tag
-//   - flatBonus:     suma un fijo a CUALQUIER misión completada
-//   - allyMultiplier:multiplica el bonus que reciben los aliados
-//   - info:          solo cambia el clima, sin efecto numérico
-//  `emoji` es para el aviso; `title` es el nombre corto.
+//  EVENTOS GLOBALES (con efecto real en el puntaje)
 // ------------------------------------------------------------
 export const GLOBAL_EVENTS = [
   {
-    id: 'e01',
-    emoji: '🤝',
-    title: 'Hora cooperativa',
+    id: 'e01', emoji: '🤝', title: 'Hora cooperativa',
     text: 'Las sidequests cooperativas valen DOBLE mientras dure el evento.',
     effect: { type: 'tagMultiplier', tag: 'coop', factor: 2 },
   },
   {
-    id: 'e02',
-    emoji: '🔄',
-    title: 'Reparto libre',
+    id: 'e02', emoji: '🔄', title: 'Reparto libre',
     text: 'Todos pueden descartar una sidequest y robar otra sin costo. ¡Aprovechen!',
     effect: { type: 'info' },
   },
   {
-    id: 'e03',
-    emoji: '🔥',
-    title: 'Fiebre de riesgo',
+    id: 'e03', emoji: '🔥', title: 'Fiebre de riesgo',
     text: 'Las sidequests de riesgo dan +2 de prestigio extra mientras dure el evento.',
     effect: { type: 'tagBonus', tag: 'risk', amount: 2 },
   },
   {
-    id: 'e04',
-    emoji: '⭐',
-    title: 'Hora de oro',
+    id: 'e04', emoji: '⭐', title: 'Hora de oro',
     text: 'Cada sidequest que completes vale +1 extra mientras dure el evento.',
     effect: { type: 'flatBonus', amount: 1 },
   },
   {
-    id: 'e05',
-    emoji: '🕵️',
-    title: 'Momento aliados',
+    id: 'e05', emoji: '🕵️', title: 'Momento aliados',
     text: 'Cuando tu aliado secreto cumple algo, ganás +2 en vez de +1.',
     effect: { type: 'allyMultiplier', factor: 2 },
   },
@@ -162,8 +161,6 @@ export const GLOBAL_EVENTS = [
 
 // ------------------------------------------------------------
 //  FUNCIONES DE REPARTO
-//  `extraPool` = misiones personalizadas de la sala (creadas por
-//  los jugadores). Se mezclan con las 72 base para el sorteo.
 // ------------------------------------------------------------
 
 // Devuelve N sidequests al azar, evitando las que ya tenés / usaste.
@@ -177,12 +174,17 @@ export function drawSidequests(count, excludeIds = [], extraPool = []) {
 // Devuelve UNA sidequest nueva, evitando las excluidas.
 export function drawOne(excludeIds = [], extraPool = []) {
   const [q] = drawSidequests(1, excludeIds, extraPool);
-  // Si por casualidad se agotó el pool, permitimos repetir de las base.
   return q || SIDEQUESTS[Math.floor(Math.random() * SIDEQUESTS.length)];
 }
 
+// Devuelve UNA dorada, evitando las que ya hiciste esta noche.
+export function drawGolden(excludeIds = []) {
+  const pool = GOLDEN_SIDEQUESTS.filter((g) => !excludeIds.includes(g.id));
+  const from = pool.length ? pool : GOLDEN_SIDEQUESTS;
+  return from[Math.floor(Math.random() * from.length)];
+}
+
 // Elige un evento global al azar, evitando los ya usados.
-// Si ya se usaron todos, permite repetir desde el set completo.
 export function drawEvent(usedIds = []) {
   const pool = GLOBAL_EVENTS.filter((e) => !usedIds.includes(e.id));
   const from = pool.length ? pool : GLOBAL_EVENTS;
