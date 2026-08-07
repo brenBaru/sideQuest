@@ -8,8 +8,9 @@
 //   2) A quién ayudaste (flip)
 //   3) Tu rival + veredicto (flip)
 //   4) Ranking + ganador + premios + ÁLBUM opcional (modo foto)
-//  El álbum deja entrar al "perfil" de cada jugador para ver sus
-//  retos con la foto de evidencia. Es OPCIONAL: si no querés, salís.
+//
+//  Álbum (modo foto): tocás a un jugador -> ves el LISTADO de sus
+//  sidequests cumplidas -> tocás una -> se muestra su evidencia.
 //  Las fotos se borran cuando el HOST toca "Volver al inicio".
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
@@ -21,7 +22,8 @@ export default function Results({ session, room, onLeave }) {
   const [step, setStep] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showTrama, setShowTrama] = useState(false);
-  const [profileId, setProfileId] = useState(null); // jugador cuyo "perfil" estoy viendo
+  const [profileId, setProfileId] = useState(null);   // jugador cuyo álbum estoy viendo
+  const [selectedEv, setSelectedEv] = useState(null);  // evidencia seleccionada dentro del álbum
 
   const photoMode = room?.validationMode === 'photo';
 
@@ -37,7 +39,6 @@ export default function Results({ session, room, onLeave }) {
     return m;
   }, [players]);
 
-  // Evidencias agrupadas por jugador.
   const evidenceByPlayer = useMemo(() => {
     const m = {};
     evidence.forEach((ev) => {
@@ -51,13 +52,11 @@ export default function Results({ session, room, onLeave }) {
   const isHost = !!me?.isHost;
   const tramaOn = room?.tramaEnabled && players.some((p) => p.allyId);
 
-  // Mi historia en La Trama
   const myAlly = me?.allyId ? byId[me.allyId] : null;
   const myRival = me?.rivalId ? byId[me.rivalId] : null;
   const iHelped = players.find((p) => p.allyId === session.playerId);
   const beatRival = me && myRival ? (me.prestige || 0) > (myRival.prestige || 0) : null;
 
-  // Premios
   const mostCompleted = [...players].sort((a, b) => (b.completed || 0) - (a.completed || 0))[0];
   const mostGolden = [...players].sort((a, b) => (b.goldensDone || 0) - (a.goldensDone || 0))[0];
   let bestAlly = null;
@@ -77,7 +76,9 @@ export default function Results({ session, room, onLeave }) {
 
   function next() { setFlipped(false); setStep((s) => s + 1); }
 
-  // Al salir: si soy host, borro el álbum (las fotos son efímeras).
+  function openProfile(id) { setProfileId(id); setSelectedEv(null); }
+  function closeProfile() { setProfileId(null); setSelectedEv(null); }
+
   async function handleLeave() {
     if (isHost && photoMode) {
       try { await purgeEvidence(session.code); } catch { /* no crítico */ }
@@ -85,7 +86,6 @@ export default function Results({ session, room, onLeave }) {
     onLeave();
   }
 
-  // -------- Carta reversible reutilizable --------
   function FlipCard({ kind, teaser, person, children }) {
     return (
       <div className={`flip ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped(true)}>
@@ -243,12 +243,12 @@ export default function Results({ session, room, onLeave }) {
         {photoMode && evidence.length > 0 && (
           <>
             <h3 className="section-title">📸 La noche de cada jugador</h3>
-            <p className="muted small">Tocá a alguien para ver sus retos con la evidencia. Es opcional. 😄</p>
+            <p className="muted small">Tocá a alguien para ver los retos que cumplió con foto. Es opcional. 😄</p>
             <div className="profile-list">
               {players
                 .filter((p) => (evidenceByPlayer[p.id] || []).length > 0)
                 .map((p) => (
-                  <button className="profile-chip" key={p.id} onClick={() => setProfileId(p.id)}>
+                  <button className="profile-chip" key={p.id} onClick={() => openProfile(p.id)}>
                     <span className="avatar">{p.avatar}</span>
                     <span className="pname">{p.name}</span>
                     <span className="muted small">{(evidenceByPlayer[p.id] || []).length} 📸</span>
@@ -282,24 +282,42 @@ export default function Results({ session, room, onLeave }) {
         )}
       </div>
 
-      {/* Modal: perfil / "la noche" de un jugador */}
+      {/* Modal: álbum de un jugador (lista de retos -> evidencia) */}
       {profilePlayer && (
-        <div className="modal-backdrop" onClick={() => setProfileId(null)}>
+        <div className="modal-backdrop" onClick={closeProfile}>
           <div className="card modal profile-modal" onClick={(e) => e.stopPropagation()}>
             <h3>{profilePlayer.avatar} La noche de {profilePlayer.name}</h3>
-            {profileItems.length === 0 ? (
-              <p className="muted">No subió evidencias esta noche.</p>
-            ) : (
-              <div className="profile-evidence">
-                {profileItems.map((ev) => (
-                  <figure className="evidence-item wide" key={ev.id}>
-                    <img src={ev.dataUrl} alt={ev.questText} loading="lazy" />
-                    <figcaption><span className="muted small">{ev.questText}</span></figcaption>
-                  </figure>
-                ))}
+
+            {/* Vista 1: listado de sidequests cumplidas con foto */}
+            {!selectedEv && (
+              profileItems.length === 0 ? (
+                <p className="muted center-text">No subió evidencias esta noche.</p>
+              ) : (
+                <>
+                  <p className="muted small">Elegí un reto para ver la evidencia 👇</p>
+                  <div className="quest-evidence-list">
+                    {profileItems.map((ev, i) => (
+                      <button className="quest-evidence-row" key={ev.id} onClick={() => setSelectedEv(ev)}>
+                        <span className="qe-num">{i + 1}</span>
+                        <span className="qe-text">{ev.questText || 'Sidequest'}</span>
+                        <span className="qe-cam">📸</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )
+            )}
+
+            {/* Vista 2: evidencia del reto elegido */}
+            {selectedEv && (
+              <div className="evidence-detail">
+                <p className="qe-detail-text">📸 {selectedEv.questText || 'Sidequest'}</p>
+                <img className="evidence-detail-img" src={selectedEv.dataUrl} alt={selectedEv.questText} />
+                <button className="btn ghost small" onClick={() => setSelectedEv(null)}>← Volver a la lista</button>
               </div>
             )}
-            <button className="btn link" onClick={() => setProfileId(null)}>Cerrar</button>
+
+            <button className="btn link" onClick={closeProfile}>Cerrar</button>
           </div>
         </div>
       )}

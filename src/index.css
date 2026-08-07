@@ -2,7 +2,9 @@
    SIDEQUEST - Tema "Bordó / Carmesí / Negro"
    UBICACIÓN EN EL PROYECTO:  src/index.css
    ------------------------------------------------------------
-   Incluye TODO: base + onboarding + doradas + layout responsive.
+   Versión FINAL y completa: base + onboarding + doradas +
+   responsive + reveal (flip) + modo a distancia (foto/galería) +
+   álbum con drill-down (lista de retos -> evidencia).
    Reemplazá el archivo completo por este.
    ============================================================ */
 :root {
@@ -104,7 +106,7 @@ h1, h2, h3, .room-code strong, .code-input, .logo {
 }
 .tagline { color: var(--muted); margin-top: 8px; letter-spacing: .5px; font-size: 15px; font-family: var(--font-body); }
 
-/* Landing: un poco más de aire y centrado agradable */
+/* Landing: un poco más de aire */
 .landing .hero { margin-bottom: 10px; }
 
 /* -------- Cards -------- */
@@ -211,7 +213,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .avatar-picker::-webkit-scrollbar { width: 8px; }
 .avatar-picker::-webkit-scrollbar-thumb { background: var(--bordo); border-radius: 8px; }
 
-/* -------- Toggle validación -------- */
+/* -------- Toggle validación / modo -------- */
 .toggle { display: flex; gap: 8px; }
 .toggle button {
   flex: 1; background: var(--bg-soft); border: 1px solid var(--line);
@@ -261,6 +263,8 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
   background: var(--bg-soft); border: 1px solid var(--line);
   padding: 6px 12px; border-radius: 999px; font-size: 13px;
 }
+.lobby-pills { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 10px; }
+.lobby-pills .pill { margin-top: 0; }
 .player-grid { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
 .player-chip {
   display: flex; align-items: center; gap: 8px;
@@ -474,7 +478,7 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 .award { font-size: 14px; }
 .next-hint { margin-top: 6px; }
 
-/* -------- LA TRAMA (reveal final) -------- */
+/* -------- LA TRAMA (reveal — tarjetas estáticas del panel) -------- */
 .trama-title { margin-top: 6px; color: var(--gold); font-size: 16px; }
 .trama-card { text-align: center; }
 .trama-line { font-size: 15px; margin-bottom: 8px; }
@@ -516,73 +520,10 @@ input:focus, .select:focus { border-color: var(--crimson); box-shadow: 0 0 0 3px
 code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-size: 13px; color: var(--gold); }
 
 /* ============================================================
-   📱🖥️  RESPONSIVE
-   - Home/Results (.screen.center): quedan angostos y centrados.
-   - Juego/Lobby (.screen sin .center): se ensanchan en desktop
-     y las sidequests pasan a 2 columnas.
+   REVEAL TEATRAL DE LA TRAMA (actos + cartas que se dan vuelta)
    ============================================================ */
-
-/* Tablet / desktop: el juego y el lobby aprovechan el ancho */
-@media (min-width: 760px) {
-  .screen:not(.center) {
-    max-width: var(--screen-w-wide);
-    padding-top: 8px;
-  }
-
-  /* Sidequests en 2 columnas */
-  .screen:not(.center) .quest-list {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    align-items: start;
-  }
-  /* Elementos que deben ocupar el ancho completo dentro de la grilla */
-  .screen:not(.center) .quest-list > .golden-card,
-  .screen:not(.center) .quest-list > .golden-hint,
-  .screen:not(.center) .quest-list > .send-encargo,
-  .screen:not(.center) .quest-list > .sent-list {
-    grid-column: 1 / -1;
-  }
-
-  /* El lobby: la grilla de jugadores respira mejor */
-  .player-grid { gap: 12px; }
-
-  /* Ranking un poco más contenido para que no quede una fila larguísima */
-  .ranking { max-width: 620px; margin: 0 auto; width: 100%; }
-
-  /* Banners y avisos centrados y contenidos en desktop */
-  .event-banner, .trama-banner, .witness-alert, .encargo-card, .tabs, .host-footer {
-    max-width: 720px; margin-left: auto; margin-right: auto; width: 100%;
-  }
-  .topbar { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
-
-  .logo { font-size: 44px; }
-  .brand-mark { margin-bottom: 12px; }
-}
-
-/* Pantallas grandes: logo del home un toque más presente */
-@media (min-width: 1024px) {
-  .landing .brand-mark { transform: scale(1.05); }
-}
-
-/* Mobile chico: ajustes finos de densidad */
-@media (max-width: 380px) {
-  .screen { padding-left: 12px; padding-right: 12px; }
-  .quest-text { font-size: 15px; }
-  .btn { padding: 11px 14px; }
-  .avatar-picker { grid-template-columns: repeat(6, 1fr); }
-}
-
-/* -------- Respeta "reduce motion" -------- */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
-  .card.golden-card::after { display: none; }
-}
-
-/* Contenedor del reveal */
 .results.reveal { min-height: 60vh; justify-content: center; }
 
-/* Puntitos de progreso del reveal (4 actos) */
 .reveal-progress { display: flex; justify-content: center; gap: 8px; margin-bottom: 6px; }
 .reveal-dot {
   width: 9px; height: 9px; border-radius: 999px; background: var(--line);
@@ -593,7 +534,6 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
   transform: scale(1.2); box-shadow: 0 0 0 3px rgba(212,162,78,.16);
 }
 
-/* Cada acto */
 .reveal-act {
   display: flex; flex-direction: column; align-items: center; gap: 14px;
   text-align: center; animation: act-in .35s var(--ease) both;
@@ -602,7 +542,7 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
 .reveal-emoji { font-size: 56px; filter: drop-shadow(0 6px 18px rgba(212,162,78,.35)); }
 .reveal-title { color: var(--gold); font-size: 20px; }
 
-/* -------- Carta reversible (flip 3D) -------- */
+/* Carta reversible (flip 3D) */
 .flip {
   width: 100%; max-width: 320px; height: 210px;
   perspective: 1200px; cursor: pointer; margin: 4px auto;
@@ -622,8 +562,6 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
   gap: 8px; padding: 18px;
   box-shadow: 0 12px 30px rgba(0,0,0,.5);
 }
-
-/* Dorso (boca abajo) */
 .flip-back {
   background:
     radial-gradient(180px 120px at 50% 30%, rgba(212,162,78,.12), transparent 70%),
@@ -635,26 +573,16 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
 }
 .flip-teaser { font-size: 14px; color: var(--text); }
 .flip-hint { font-size: 12px; color: var(--muted); letter-spacing: .5px; }
-
-/* Frente (revelado) */
 .flip-front { transform: rotateY(180deg); }
 .flip-front.ally   { border-color: var(--wine); background: linear-gradient(180deg, #2a1220, var(--card)); }
 .flip-front.helped { border-color: #7a5a2a; background: linear-gradient(180deg, #241a10, var(--card)); }
 .flip-front.rival.win  { border-color: var(--ember); background: linear-gradient(180deg, #33130f, var(--card)); }
 .flip-front.rival.lose { border-color: var(--line); background: linear-gradient(180deg, #1a0d12, var(--card)); }
-/* El dorso de un rival también insinúa peligro */
 .flip-back.rival { border-color: rgba(255,90,77,.4); }
 
-/* Respeta reduce-motion: sin giro 3D, muestra el frente directo */
-@media (prefers-reduced-motion: reduce) {
-  .flip-inner { transition: none; }
-  .flip.is-flipped .flip-inner { transform: none; }
-  .flip-front { transform: none; position: relative; }
-  .flip-back { display: none; }
-}
-
-
-/* -------- Zona para sacar/elegir la foto -------- */
+/* ============================================================
+   MODO A DISTANCIA: subir foto + galería de evidencias
+   ============================================================ */
 .photo-drop {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; text-align: center;
@@ -665,29 +593,20 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
 }
 .photo-drop:hover { border-color: var(--crimson); background: rgba(193,18,47,.06); }
 .photo-drop-emoji { font-size: 40px; }
-
-/* Retomar/cambiar foto (botón label con input oculto) */
 .photo-retake { align-self: center; cursor: pointer; }
 
-/* Vista previa de la evidencia antes de subir */
 .evidence-preview {
   width: 100%; max-height: 320px; object-fit: contain;
   border-radius: 12px; border: 1px solid var(--line);
   background: #000;
 }
 
-/* -------- Galería de evidencias -------- */
+/* Galería (pestaña en el juego) */
 .gallery-empty { padding: 40px 12px; line-height: 1.6; }
-
-.evidence-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-}
+.evidence-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 @media (min-width: 620px) {
   .evidence-grid { grid-template-columns: repeat(3, 1fr); }
 }
-
 .evidence-item {
   margin: 0; cursor: pointer;
   background: var(--card); border: 1px solid var(--line);
@@ -698,14 +617,11 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
 .evidence-item img {
   width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; background: #000;
 }
-.evidence-item figcaption {
-  display: flex; flex-direction: column; gap: 2px;
-  padding: 8px 10px;
-}
+.evidence-item figcaption { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; }
 .evidence-item figcaption strong { font-size: 13px; }
 .evidence-item figcaption .small { font-size: 11px; line-height: 1.3; }
 
-/* -------- Zoom de una evidencia -------- */
+/* Zoom de una evidencia */
 .evidence-zoom {
   width: 100%; max-width: 460px;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
@@ -716,7 +632,9 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
   border-radius: 14px; border: 1px solid var(--line); background: #000;
 }
 
-/* Lista de jugadores con evidencias (chips tocables) */
+/* ============================================================
+   ÁLBUM DEL REVEAL (drill-down: chips -> lista de retos -> evidencia)
+   ============================================================ */
 .profile-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .profile-chip {
   display: flex; align-items: center; gap: 8px;
@@ -729,24 +647,82 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
 .profile-chip:active { transform: scale(.97); }
 .profile-chip .pname { font-weight: 700; }
 
-/* Modal del perfil */
 .profile-modal { text-align: left; }
 .profile-modal h3 { text-align: center; }
-.profile-evidence {
-  display: flex; flex-direction: column; gap: 12px;
-  max-height: 62vh; overflow-y: auto; padding-right: 2px;
+
+/* Vista 1: listado de retos cumplidos */
+.quest-evidence-list { display: flex; flex-direction: column; gap: 8px; max-height: 58vh; overflow-y: auto; }
+.quest-evidence-row {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--bg-soft); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px; text-align: left;
+  color: var(--text); cursor: pointer; font-size: 14px;
+  transition: border-color .12s var(--ease), background .12s var(--ease), transform .08s var(--ease);
+}
+.quest-evidence-row:hover { border-color: var(--gold); background: rgba(212,162,78,.06); }
+.quest-evidence-row:active { transform: scale(.99); }
+.qe-num {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, var(--gold), #8a6a2a); color: #2a1c05;
+  font-weight: 800; font-size: 12px; font-family: var(--font-display);
+}
+.qe-text { flex: 1; line-height: 1.35; }
+.qe-cam { flex: 0 0 auto; }
+
+/* Vista 2: evidencia del reto elegido */
+.evidence-detail { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.qe-detail-text { font-size: 14px; text-align: center; color: var(--gold); font-weight: 700; }
+.evidence-detail-img {
+  width: 100%; max-height: 62vh; object-fit: contain;
+  border-radius: 14px; border: 1px solid var(--line); background: #000;
 }
 
-/* Evidencia en formato "ancho" (dentro del perfil) */
-.evidence-item.wide { cursor: default; }
-.evidence-item.wide:hover { transform: none; border-color: var(--line); }
-.evidence-item.wide img {
-  aspect-ratio: auto; max-height: 300px; object-fit: contain; background: #000;
-}
-.evidence-item.wide figcaption { padding: 8px 12px; }
+/* ============================================================
+   📱🖥️  RESPONSIVE
+   ============================================================ */
+@media (min-width: 760px) {
+  .screen:not(.center) { max-width: var(--screen-w-wide); padding-top: 8px; }
 
-.lobby-pills {
-  display: flex; flex-wrap: wrap; gap: 8px;
-  justify-content: center; margin-top: 10px;
+  .screen:not(.center) .quest-list {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start;
+  }
+  .screen:not(.center) .quest-list > .golden-card,
+  .screen:not(.center) .quest-list > .golden-hint,
+  .screen:not(.center) .quest-list > .send-encargo,
+  .screen:not(.center) .quest-list > .sent-list {
+    grid-column: 1 / -1;
+  }
+
+  .player-grid { gap: 12px; }
+  .ranking { max-width: 620px; margin: 0 auto; width: 100%; }
+
+  .event-banner, .trama-banner, .witness-alert, .encargo-card, .tabs, .host-footer {
+    max-width: 720px; margin-left: auto; margin-right: auto; width: 100%;
+  }
+  .topbar { max-width: 720px; margin-left: auto; margin-right: auto; width: 100%; }
+
+  .logo { font-size: 44px; }
+  .brand-mark { margin-bottom: 12px; }
 }
-.lobby-pills .pill { margin-top: 0; }
+
+@media (min-width: 1024px) {
+  .landing .brand-mark { transform: scale(1.05); }
+}
+
+@media (max-width: 380px) {
+  .screen { padding-left: 12px; padding-right: 12px; }
+  .quest-text { font-size: 15px; }
+  .btn { padding: 11px 14px; }
+  .avatar-picker { grid-template-columns: repeat(6, 1fr); }
+}
+
+/* -------- Respeta "reduce motion" -------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .card.golden-card::after { display: none; }
+  .flip-inner { transition: none; }
+  .flip.is-flipped .flip-inner { transform: none; }
+  .flip-front { transform: none; position: relative; }
+  .flip-back { display: none; }
+}
