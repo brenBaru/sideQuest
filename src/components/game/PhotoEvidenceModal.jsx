@@ -2,8 +2,9 @@
 //  SIDEQUEST - PhotoEvidenceModal (subir foto como evidencia)
 //  UBICACIÓN EN EL PROYECTO:  src/components/game/PhotoEvidenceModal.jsx
 // ------------------------------------------------------------
-//  Autocontenido: toma la foto (o la elige de la galería), la
-//  comprime, muestra preview y la envía. El padre solo pasa `onSubmit`.
+//  Autocontenido: toma la foto (cámara O galería), la comprime,
+//  muestra preview y la envía. El padre solo pasa `onSubmit`.
+//  NOTA: sin `capture`, el celu ofrece elegir cámara o galería.
 // ============================================================
 import { useState } from 'react';
 import { fileToCompressedDataUrl } from '../../lib/photo.js';
@@ -49,11 +50,10 @@ export default function PhotoEvidenceModal({ quest, onSubmit, onClose }) {
         ) : (
           <label className="photo-drop">
             <span className="photo-drop-emoji">📷</span>
-            <span>Tocá para sacar o elegir una foto</span>
+            <span>Tocá para sacar una foto o elegir de la galería</span>
             <input
               type="file"
               accept="image/*"
-              capture="environment"
               onChange={handleFile}
               style={{ display: 'none' }}
             />
@@ -63,7 +63,7 @@ export default function PhotoEvidenceModal({ quest, onSubmit, onClose }) {
         {preview && (
           <label className="btn ghost small photo-retake">
             🔄 Cambiar foto
-            <input type="file" accept="image/*" capture="environment" onChange={handleFile} style={{ display: 'none' }} />
+            <input type="file" accept="image/*" onChange={handleFile} style={{ display: 'none' }} />
           </label>
         )}
 
