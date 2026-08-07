@@ -1,9 +1,6 @@
 // ============================================================
-//  SIDEQUEST - roomService (sala + La Trama + custom + eventos + encargos + doradas)
+//  SIDEQUEST - roomService (sala + Trama + custom + eventos + encargos + doradas + modo/foto)
 //  UBICACIÓN EN EL PROYECTO:  src/lib/roomService.js
-// ============================================================
-//  Toda la conversación con Firebase en un solo lugar.
-//  Los componentes NO hablan con Firestore directamente: usan esto.
 // ============================================================
 import {
   doc,
@@ -31,6 +28,8 @@ import {
   rewardWithEvent,
   allyFactorWithEvent,
   isFreeSwap,
+  basePoolFor,
+  goldenPoolFor,
 } from '../data/sidequests.js';
 import { makeRoomCode, makeId, avatarFor, colorFor } from './helpers.js';
 import {
@@ -48,9 +47,10 @@ const playersCol = (code) => collection(db, 'rooms', code, 'players');
 const playerRef = (code, pid) => doc(db, 'rooms', code, 'players', pid);
 const pendingCol = (code) => collection(db, 'rooms', code, 'pending');
 const encargosCol = (code) => collection(db, 'rooms', code, 'encargos');
+const evidenceCol = (code) => collection(db, 'rooms', code, 'evidence');
 
 // -------------------- Crear sala --------------------
-export async function createRoom({ hostName, hostAvatar, validationMode }) {
+export async function createRoom({ hostName, hostAvatar, validationMode, gameMode }) {
   let code = makeRoomCode();
   for (let i = 0; i < 5; i++) {
     const snap = await getDoc(roomRef(code));
@@ -60,7 +60,8 @@ export async function createRoom({ hostName, hostAvatar, validationMode }) {
 
   await setDoc(roomRef(code), {
     status: 'lobby',
-    validationMode: validationMode || 'trust',
+    gameMode: gameMode || 'local',            // 'local' (presencial) | 'remote' (a distancia)
+    validationMode: validationMode || 'trust', // 'trust' | 'witness' | 'photo'
     createdAt: serverTimestamp(),
     playerCount: 0,
     customQuests: [],
@@ -105,7 +106,6 @@ export async function joinRoom({ code, name, avatar, isHost = false }) {
   return { playerId };
 }
 
-// -------------------- Cambiar avatar (desde el lobby) --------------------
 export async function updateAvatar(code, playerId, avatar) {
   await updateDoc(playerRef(code, playerId), { avatar });
 }
@@ -137,17 +137,10 @@ export async function triggerRandomEvent(code) {
   const used = room?.usedEvents || [];
   const event = drawEvent(used);
   const active = {
-    id: event.id,
-    emoji: event.emoji,
-    title: event.title,
-    text: event.text,
-    effect: event.effect,
-    startedAt: Date.now(),
+    id: event.id, emoji: event.emoji, title: event.title,
+    text: event.text, effect: event.effect, startedAt: Date.now(),
   };
-  await updateDoc(roomRef(code), {
-    activeEvent: active,
-    usedEvents: arrayUnion(event.id),
-  });
+  await updateDoc(roomRef(code), { activeEvent: active, usedEvents: arrayUnion(event.id) });
   return active;
 }
 
@@ -155,7 +148,7 @@ export async function clearEvent(code) {
   await updateDoc(roomRef(code), { activeEvent: null });
 }
 
-// ==================== ENCARGOS (sidequests dirigidas) ====================
+// ==================== ENCARGOS ====================
 export async function sendEncargo(code, emisor, target, text, reward) {
   const clean = (text || '').trim();
   if (!clean) throw new Error('Escribí qué le encargás.');
@@ -175,14 +168,9 @@ export async function sendEncargo(code, emisor, target, text, reward) {
     }
     tx.update(eRef, { prestige: (eData.prestige || 0) - ENCARGO_COST });
     tx.set(encRef, {
-      emisorId: emisor.id,
-      emisorName: emisor.name,
-      emisorAvatar: emisor.avatar || '📜',
-      targetId: target.id,
-      targetName: target.name,
-      text: clean,
-      reward: Number(reward) || 2,
-      createdAt: serverTimestamp(),
+      emisorId: emisor.id, emisorName: emisor.name, emisorAvatar: emisor.avatar || '📜',
+      targetId: target.id, targetName: target.name,
+      text: clean, reward: Number(reward) || 2, createdAt: serverTimestamp(),
     });
   });
   return encId;
@@ -194,7 +182,6 @@ export async function completeEncargo(code, encargo) {
     const eRef = playerRef(code, encargo.emisorId);
     const tSnap = await tx.get(tRef);
     const eSnap = await tx.get(eRef);
-
     if (tSnap.exists()) {
       const t = tSnap.data();
       tx.update(tRef, {
@@ -214,9 +201,28 @@ export async function declineEncargo(code, encargoId) {
   await deleteDoc(doc(db, 'rooms', code, 'encargos', encargoId));
 }
 
+// ==================== EVIDENCIA POR FOTO (modo a distancia) ====================
+// Guarda la foto (dataURL comprimido) como evidencia efímera y completa la
+// misión. La evidencia se borra al terminar la partida (ver endGame).
+export async function completeSidequestWithPhoto(code, playerId, playerName, quest, dataUrl) {
+  if (!dataUrl) throw new Error('Falta la foto.');
+  const evId = 'ev_' + makeId(8);
+  await setDoc(doc(db, 'rooms', code, 'evidence', evId), {
+    playerId,
+    playerName: playerName || '',
+    questId: quest.id,
+    questText: quest.text || '',
+    dataUrl,
+    createdAt: serverTimestamp(),
+  });
+  return completeSidequest(code, playerId, quest.id);
+}
+
 // -------------------- Iniciar la partida + armar La Trama --------------------
 export async function startGame(code) {
   const room = await getRoomOnce(code);
+  const gameMode = room?.gameMode || 'local';
+  const basePool = basePoolFor(gameMode);
   const extraPool = room?.customQuests || [];
   const players = await getPlayersOnce(code);
   const n = players.length;
@@ -228,7 +234,7 @@ export async function startGame(code) {
       const allyId = shuffled[(i + 1) % n].id;
       const rivalId = shuffled[(i + 2) % n].id;
       return updateDoc(playerRef(code, p.id), {
-        sidequests: drawSidequests(ACTIVE_QUESTS, [], extraPool),
+        sidequests: drawSidequests(ACTIVE_QUESTS, [], extraPool, basePool),
         allyId,
         rivalId,
         allyBonus: 0,
@@ -248,13 +254,16 @@ export async function startGame(code) {
   });
 }
 
-// -------------------- Completar (modo confianza) --------------------
+// -------------------- Completar --------------------
 export async function completeSidequest(code, playerId, questId) {
   let unlockedGolden = null;
 
   const gained = await runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
     const roomData = roomSnap.exists() ? roomSnap.data() : {};
+    const gameMode = roomData.gameMode || 'local';
+    const basePool = basePoolFor(gameMode);
+    const goldenPool = goldenPoolFor(gameMode);
     const extraPool = roomData.customQuests || [];
     const activeEvent = roomData.activeEvent || null;
 
@@ -270,7 +279,7 @@ export async function completeSidequest(code, playerId, questId) {
     const points = rewardWithEvent(quest, activeEvent);
     const remaining = quests.filter((q) => q.id !== questId);
     const excludeIds = remaining.map((q) => q.id);
-    const fresh = drawOne(excludeIds, extraPool);
+    const fresh = drawOne(excludeIds, extraPool, basePool);
     const newCompleted = (data.completed || 0) + 1;
 
     const update = {
@@ -280,7 +289,7 @@ export async function completeSidequest(code, playerId, questId) {
     };
 
     if (!data.goldenQuest && newCompleted % GOLDEN_THRESHOLD === 0) {
-      const golden = drawGolden(data.goldenDoneIds || []);
+      const golden = drawGolden(data.goldenDoneIds || [], goldenPool);
       if (golden) {
         update.goldenQuest = golden;
         unlockedGolden = golden;
@@ -295,7 +304,7 @@ export async function completeSidequest(code, playerId, questId) {
   return { gained, unlockedGolden };
 }
 
-// -------------------- Doradas: completar / descartar --------------------
+// -------------------- Doradas --------------------
 export async function completeGolden(code, playerId) {
   const gained = await runTransaction(db, async (tx) => {
     const ref = playerRef(code, playerId);
@@ -312,7 +321,6 @@ export async function completeGolden(code, playerId) {
     });
     return g.reward || 5;
   });
-
   if (gained > 0) await applyAllyBonus(code, playerId);
   return gained;
 }
@@ -326,7 +334,6 @@ async function applyAllyBonus(code, completerId) {
     const room = await getRoomOnce(code);
     const factor = allyFactorWithEvent(room?.activeEvent);
     const bonus = ALLY_BONUS * factor;
-
     const q = query(playersCol(code), where('allyId', '==', completerId));
     const snap = await getDocs(q);
     await Promise.all(
@@ -343,13 +350,12 @@ async function applyAllyBonus(code, completerId) {
   }
 }
 
-// -------------------- Descartar y robar otra (con costo, salvo "Reparto libre") --------------------
-// Cobrar SWAP_COST cierra el exploit de rerollear infinito. PERO si el evento
-// "Reparto libre" (freeSwap) está activo, cambiar es GRATIS.
+// -------------------- Cambiar sidequest (con costo, salvo Reparto libre) --------------------
 export async function swapSidequest(code, playerId, questId) {
   return runTransaction(db, async (tx) => {
     const roomSnap = await tx.get(roomRef(code));
     const roomData = roomSnap.exists() ? roomSnap.data() : {};
+    const basePool = basePoolFor(roomData.gameMode || 'local');
     const extraPool = roomData.customQuests || [];
     const cost = isFreeSwap(roomData.activeEvent) ? 0 : SWAP_COST;
 
@@ -362,11 +368,8 @@ export async function swapSidequest(code, playerId, questId) {
     if ((data.prestige || 0) < cost) return false;
 
     const remaining = quests.filter((q) => q.id !== questId);
-    const fresh = drawOne(remaining.map((q) => q.id), extraPool);
-    tx.update(ref, {
-      prestige: (data.prestige || 0) - cost,
-      sidequests: [...remaining, fresh],
-    });
+    const fresh = drawOne(remaining.map((q) => q.id), extraPool, basePool);
+    tx.update(ref, { prestige: (data.prestige || 0) - cost, sidequests: [...remaining, fresh] });
     return true;
   });
 }
@@ -374,13 +377,9 @@ export async function swapSidequest(code, playerId, questId) {
 // -------------------- Validación por TESTIGO --------------------
 export async function requestWitness(code, requester, witness, quest) {
   await addDoc(pendingCol(code), {
-    requesterId: requester.id,
-    requesterName: requester.name,
-    witnessId: witness.id,
-    witnessName: witness.name,
-    questId: quest.id,
-    questText: quest.text,
-    reward: quest.reward || 1,
+    requesterId: requester.id, requesterName: requester.name,
+    witnessId: witness.id, witnessName: witness.name,
+    questId: quest.id, questText: quest.text, reward: quest.reward || 1,
     createdAt: serverTimestamp(),
   });
 }
@@ -394,12 +393,19 @@ export async function rejectWitness(code, pendingId) {
   await deleteDoc(doc(db, 'rooms', code, 'pending', pendingId));
 }
 
-// -------------------- Terminar la noche --------------------
+// -------------------- Terminar la noche (borra la evidencia efímera) --------------------
 export async function endGame(code) {
+  // La evidencia por foto SOLO dura la partida: la borramos al cerrar.
+  try {
+    const evSnap = await getDocs(evidenceCol(code));
+    await Promise.all(evSnap.docs.map((d) => deleteDoc(d.ref)));
+  } catch (err) {
+    console.warn('No se pudo limpiar la evidencia (no crítico):', err);
+  }
   await updateDoc(roomRef(code), { status: 'ended', endedAt: serverTimestamp() });
 }
 
-// ==================== Suscripciones (tiempo real) ====================
+// ==================== Suscripciones ====================
 export function subscribeRoom(code, cb) {
   return onSnapshot(roomRef(code), (snap) => cb(snap.exists() ? snap.data() : null));
 }
@@ -434,6 +440,15 @@ export function subscribeEncargosForMe(code, myId, cb) {
 export function subscribeEncargosByMe(code, myId, cb) {
   const q = query(encargosCol(code), where('emisorId', '==', myId));
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
+}
+
+// Galería de evidencias (modo a distancia).
+export function subscribeEvidence(code, cb) {
+  return onSnapshot(evidenceCol(code), (snap) => {
+    const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    items.sort((a, b) => (a.createdAt?.seconds || 0) - (b.createdAt?.seconds || 0));
+    cb(items);
+  });
 }
 
 // -------------------- Helpers internos --------------------

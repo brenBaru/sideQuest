@@ -1,23 +1,26 @@
 // ============================================================
-//  SIDEQUEST - Catálogo de misiones (72 base + doradas + misiones de sala)
+//  SIDEQUEST - Catálogo de misiones
 //  UBICACIÓN EN EL PROYECTO:  src/data/sidequests.js
-// ============================================================
-// tag: define el "sabor" de la misión. reward: prestigio que otorga.
+// ------------------------------------------------------------
+//  Hay DOS juegos de sidequests, bien separados:
+//    • SIDEQUESTS         -> modo PRESENCIAL (juntada en persona)
+//    • REMOTE_SIDEQUESTS  -> modo A DISTANCIA (videollamada / chat)
+//  Lo mismo con las doradas (GOLDEN_SIDEQUESTS / REMOTE_GOLDEN_SIDEQUESTS).
 //
-//   social      -> interacción liviana, cumplidos, risas, charla
-//   trade       -> intercambio / negociación / tratos
-//   coop        -> se gana de a dos (regalables, alianzas)
-//   movement    -> cambiar de lugar, mezclarse, equipos
-//   stealth     -> lograr algo sin que se note
-//   risk        -> visibles / osadas / de tiempo, más recompensa
-//   custom      -> creada por los jugadores en el lobby
+//  👉 Para AGREGAR misiones: sumalas al array que corresponda según
+//     el modo. Presencial abajo de SIDEQUESTS; a distancia abajo de
+//     REMOTE_SIDEQUESTS.
+//
+//  tags válidos: social, trade, coop, movement, stealth, risk
 // ============================================================
 
-// Tags válidos, exportados para reusar en el formulario de carga.
 export const TAGS = ['social', 'trade', 'coop', 'movement', 'stealth', 'risk'];
 
+// ============================================================
+//  🏠  SIDEQUESTS PRESENCIALES
+// ============================================================
 export const SIDEQUESTS = [
-  // ---------- SOCIAL (12) ----------
+  // ---------- SOCIAL ----------
   { id: 's01', text: 'Conseguí que alguien repita una frase tuya sin darse cuenta.', tag: 'stealth', reward: 1 },
   { id: 's02', text: 'Hacé reír a tres personas distintas antes de que termine la próxima partida.', tag: 'social', reward: 2 },
   { id: 's03', text: 'Lográ que alguien te choque los cinco sin pedirlo vos.', tag: 'stealth', reward: 1 },
@@ -31,7 +34,7 @@ export const SIDEQUESTS = [
   { id: 's11', text: 'Conseguí que dos personas se pongan de acuerdo en su comida/bebida favorita.', tag: 'social', reward: 2 },
   { id: 's12', text: 'Lográ que alguien te pida consejo sobre cualquier cosa.', tag: 'social', reward: 2 },
 
-  // ---------- TRADE / NEGOCIACIÓN (12) ----------
+  // ---------- TRADE ----------
   { id: 't01', text: 'Hacé un intercambio (lo que sea) con alguien de la mesa.', tag: 'trade', reward: 1 },
   { id: 't02', text: 'Conseguí que alguien RECHACE una oferta tuya.', tag: 'trade', reward: 1 },
   { id: 't03', text: 'Convencé a dos personas de cerrar un trato entre ellas.', tag: 'trade', reward: 3 },
@@ -45,7 +48,7 @@ export const SIDEQUESTS = [
   { id: 't11', text: 'Ofrecé un trueque tan malo que te digan que no dos veces seguidas.', tag: 'stealth', reward: 2 },
   { id: 't12', text: 'Conseguí que alguien cambie de opinión sobre qué jugar.', tag: 'trade', reward: 2 },
 
-  // ---------- COOP / REGALABLES (12) ----------
+  // ---------- COOP ----------
   { id: 'c01', text: 'Regalá esta misión a alguien. Si la completa, ganan los dos.', tag: 'coop', reward: 2 },
   { id: 'c02', text: 'Armá una alianza de palabra con alguien que dure una partida entera.', tag: 'coop', reward: 2 },
   { id: 'c03', text: 'Ayudá a alguien a completar SU sidequest (que te lo confirme).', tag: 'coop', reward: 2 },
@@ -59,7 +62,7 @@ export const SIDEQUESTS = [
   { id: 'c11', text: 'Regalá tu turno o una ventaja a alguien en algún juego.', tag: 'coop', reward: 2 },
   { id: 'c12', text: 'Armá un brindis en equipo con al menos otras dos personas.', tag: 'coop', reward: 2 },
 
-  // ---------- MOVEMENT (12) ----------
+  // ---------- MOVEMENT ----------
   { id: 'm01', text: 'Terminá una partida habiéndote sentado al lado de 3 personas distintas.', tag: 'movement', reward: 2 },
   { id: 'm02', text: 'Cambiate de lugar antes de la próxima partida sin que nadie te lo pida.', tag: 'movement', reward: 1 },
   { id: 'm03', text: 'Lográ que dos personas intercambien asientos.', tag: 'movement', reward: 2 },
@@ -73,7 +76,7 @@ export const SIDEQUESTS = [
   { id: 'm11', text: 'Cambiá de asiento cada vez que empiece un juego, durante dos juegos.', tag: 'movement', reward: 2 },
   { id: 'm12', text: 'Lográ estar en un equipo distinto en dos partidas seguidas.', tag: 'movement', reward: 1 },
 
-  // ---------- STEALTH (12) ----------
+  // ---------- STEALTH ----------
   { id: 'x01', text: 'Meté una palabra rara en una charla y que nadie la note.', tag: 'stealth', reward: 2 },
   { id: 'x02', text: 'Lográ que alguien use una palabra inventada por vos.', tag: 'stealth', reward: 3 },
   { id: 'x03', text: 'Sacá una foto grupal SIN decir la palabra "foto".', tag: 'stealth', reward: 3 },
@@ -87,7 +90,7 @@ export const SIDEQUESTS = [
   { id: 'x11', text: 'Pasá una partida entera sin decir "no" ni una vez.', tag: 'risk', reward: 3 },
   { id: 'x12', text: 'Lográ que alguien adopte una muletilla tuya durante la noche.', tag: 'stealth', reward: 3 },
 
-  // ---------- RISK / OSADAS / TIEMPO (12) ----------
+  // ---------- RISK ----------
   { id: 'r01', text: 'Lográ que 3 personas brinden con vos en los próximos 10 minutos.', tag: 'risk', reward: 3 },
   { id: 'r02', text: 'Hacé que el grupo entero se ría de algo que dijiste en menos de 30 segundos.', tag: 'risk', reward: 3 },
   { id: 'r03', text: 'Proponé una mini-regla nueva para la próxima partida y que la acepten.', tag: 'risk', reward: 3 },
@@ -102,14 +105,59 @@ export const SIDEQUESTS = [
   { id: 'r12', text: 'Hacé un anuncio dramático de 10 segundos y que todos te presten atención.', tag: 'risk', reward: 3 },
 ];
 
-// ------------------------------------------------------------
-//  ✨ SIDEQUESTS DORADAS (épicas)
-//  Se DESBLOQUEAN encadenando misiones normales (no salen al azar).
-//  Son grandes, visibles y grupales. Valen 5-6 de prestigio.
-//
-//  👉 PARA AGREGAR LAS TUYAS: sumá objetos a este array con un
-//     id único (seguí g16, g17...), tu texto, un tag y reward 5 o 6.
-// ------------------------------------------------------------
+// ============================================================
+//  🌐  SIDEQUESTS A DISTANCIA (videollamada / chat)
+//  Muchas producen naturalmente una foto/captura, ideal para la
+//  validación por evidencia.
+// ============================================================
+export const REMOTE_SIDEQUESTS = [
+  // ---------- SOCIAL ----------
+  { id: 'rs01', text: 'Conseguí que alguien te salude por privado en el chat.', tag: 'social', reward: 1 },
+  { id: 'rs02', text: 'Hacé reír a alguien en la llamada (que se le note en cámara).', tag: 'social', reward: 2 },
+  { id: 'rs03', text: 'Lográ que alguien que tenía la cámara apagada la prenda.', tag: 'social', reward: 2 },
+  { id: 'rs04', text: 'Conseguí que dos personas se saluden entre sí en el chat.', tag: 'social', reward: 2 },
+  { id: 'rs05', text: 'Lográ que alguien te cuente qué hay detrás suyo en cámara.', tag: 'social', reward: 1 },
+  { id: 'rs06', text: 'Conseguí que alguien mande un mensaje de voz al grupo.', tag: 'social', reward: 2 },
+  { id: 'rs07', text: 'Descubrí algo que no sabías de alguien preguntándoselo en la llamada.', tag: 'social', reward: 1 },
+
+  // ---------- STEALTH ----------
+  { id: 'rx01', text: 'Cambiá algo de tu entorno en cámara sin que nadie lo note por 5 minutos.', tag: 'stealth', reward: 3 },
+  { id: 'rx02', text: 'Meté una palabra rara en la llamada y que nadie la note.', tag: 'stealth', reward: 2 },
+  { id: 'rx03', text: 'Lográ que alguien use un emoji que usaste vos primero en el chat.', tag: 'stealth', reward: 2 },
+  { id: 'rx04', text: 'Poné un fondo virtual distinto y que pase 5 minutos sin que lo mencionen.', tag: 'stealth', reward: 2 },
+  { id: 'rx05', text: 'Deslizá una mentira inofensiva en la llamada y que nadie la cuestione.', tag: 'stealth', reward: 2 },
+
+  // ---------- RISK ----------
+  { id: 'rr01', text: 'Mostrá una mascota o un peluche en cámara.', tag: 'risk', reward: 2 },
+  { id: 'rr02', text: 'Hacé un brindis virtual y que al menos 2 personas se sumen a cámara.', tag: 'risk', reward: 3 },
+  { id: 'rr03', text: 'Cantá o tarareá algo en la llamada.', tag: 'risk', reward: 3 },
+  { id: 'rr04', text: 'Contá un chiste en voz alta y que alguien se ría.', tag: 'risk', reward: 2 },
+  { id: 'rr05', text: 'Mostrá en cámara el objeto más cercano a tu mano izquierda.', tag: 'risk', reward: 2 },
+  { id: 'rr06', text: 'Hacé un anuncio dramático de 10 segundos y que todos te presten atención.', tag: 'risk', reward: 3 },
+
+  // ---------- COOP ----------
+  { id: 'rc01', text: 'Coordiná con alguien para aparecer con el mismo gesto en cámara.', tag: 'coop', reward: 2 },
+  { id: 'rc02', text: 'Pónganse de acuerdo con alguien para decir la misma palabra a la vez.', tag: 'coop', reward: 2 },
+  { id: 'rc03', text: 'Armá un mini dúo con alguien y ganen (o pierdan) juntos una ronda.', tag: 'coop', reward: 2 },
+  { id: 'rc04', text: 'Regalá esta misión a alguien por privado. Si la completa, ganan los dos.', tag: 'coop', reward: 2 },
+
+  // ---------- TRADE ----------
+  { id: 'rt01', text: 'Conseguí que alguien te comparta un link (canción, meme) en el chat.', tag: 'trade', reward: 1 },
+  { id: 'rt02', text: 'Intercambiá una recomendación (serie, música) con alguien en la llamada.', tag: 'trade', reward: 2 },
+  { id: 'rt03', text: 'Lográ que alguien cambie su nombre de la llamada por un ratito.', tag: 'trade', reward: 2 },
+
+  // ---------- FOTO (evidencia natural) ----------
+  { id: 'rp01', text: 'Sacá una captura de pantalla de la videollamada con todos.', tag: 'stealth', reward: 3 },
+  { id: 'rp02', text: 'Mostrá y fotografiá tu bebida de la noche.', tag: 'social', reward: 1 },
+  { id: 'rp03', text: 'Foto de tu setup / escritorio / rincón desde donde jugás.', tag: 'social', reward: 1 },
+  { id: 'rp04', text: 'Selfie con tu mejor cara de villano.', tag: 'risk', reward: 2 },
+  { id: 'rp05', text: 'Foto de tu mascota o de algo tierno de tu casa.', tag: 'social', reward: 2 },
+];
+
+// ============================================================
+//  ✨ DORADAS PRESENCIALES
+//  Para agregar: id único gNN, reward 5 o 6.
+// ============================================================
 export const GOLDEN_SIDEQUESTS = [
   { id: 'g01', text: 'Lográ que tres personas usen una palabra inventada por vos durante la noche.', tag: 'stealth', reward: 6 },
   { id: 'g02', text: 'Conseguí que, sin proponerlo directamente, el grupo arme una foto grupal.', tag: 'stealth', reward: 5 },
@@ -128,16 +176,22 @@ export const GOLDEN_SIDEQUESTS = [
   { id: 'g15', text: 'Conseguí que el grupo te elija "MVP" (mejor jugador) de una partida.', tag: 'risk', reward: 5 },
 ];
 
-// ------------------------------------------------------------
-//  EVENTOS GLOBALES (con efecto real en el puntaje / reglas)
-//  Tipos de effect:
-//    tagMultiplier -> multiplica el reward de misiones de ese tag
-//    tagBonus      -> suma un fijo al reward de misiones de ese tag
-//    flatBonus     -> suma un fijo a CUALQUIER misión completada
-//    allyMultiplier-> multiplica el bonus que reciben los aliados
-//    freeSwap      -> cambiar sidequests NO cuesta prestigio
-//    info          -> solo cambia el clima (sin efecto numérico)
-// ------------------------------------------------------------
+// ============================================================
+//  ✨ DORADAS A DISTANCIA
+//  Para agregar: id único rgNN, reward 5 o 6.
+// ============================================================
+export const REMOTE_GOLDEN_SIDEQUESTS = [
+  { id: 'rg01', text: 'Lográ que todos activen la cámara al mismo tiempo.', tag: 'coop', reward: 6 },
+  { id: 'rg02', text: 'Coordiná una captura de pantalla con todos haciendo el mismo gesto.', tag: 'coop', reward: 6 },
+  { id: 'rg03', text: 'Conseguí que todos cambien su nombre de la llamada a la vez.', tag: 'stealth', reward: 5 },
+  { id: 'rg04', text: 'Organizá un mini-juego dentro de la llamada de principio a fin.', tag: 'risk', reward: 6 },
+  { id: 'rg05', text: 'Lográ que todos brinden a cámara al mismo tiempo.', tag: 'coop', reward: 5 },
+  { id: 'rg06', text: 'Conseguí que 3 personas muestren sus mascotas en cámara.', tag: 'social', reward: 5 },
+];
+
+// ============================================================
+//  EVENTOS GLOBALES (compartidos por ambos modos)
+// ============================================================
 export const GLOBAL_EVENTS = [
   {
     id: 'e01', emoji: '🤝', title: 'Hora cooperativa',
@@ -166,39 +220,47 @@ export const GLOBAL_EVENTS = [
   },
 ];
 
-// ------------------------------------------------------------
-//  FUNCIONES DE REPARTO
-// ------------------------------------------------------------
+// ============================================================
+//  SELECTORES DE POOL SEGÚN EL MODO
+// ============================================================
+export function basePoolFor(gameMode) {
+  return gameMode === 'remote' ? REMOTE_SIDEQUESTS : SIDEQUESTS;
+}
+export function goldenPoolFor(gameMode) {
+  return gameMode === 'remote' ? REMOTE_GOLDEN_SIDEQUESTS : GOLDEN_SIDEQUESTS;
+}
 
-// Devuelve N sidequests al azar, evitando las que ya tenés / usaste.
-export function drawSidequests(count, excludeIds = [], extraPool = []) {
-  const combined = [...SIDEQUESTS, ...extraPool];
+// ============================================================
+//  FUNCIONES DE REPARTO
+//  `basePool` decide de qué juego se reparte (presencial/remoto).
+// ============================================================
+export function drawSidequests(count, excludeIds = [], extraPool = [], basePool = SIDEQUESTS) {
+  const combined = [...basePool, ...extraPool];
   const pool = combined.filter((q) => !excludeIds.includes(q.id));
   const shuffled = [...pool].sort(() => Math.random() - 0.5);
   return shuffled.slice(0, count);
 }
 
-// Devuelve UNA sidequest nueva, evitando las excluidas.
-export function drawOne(excludeIds = [], extraPool = []) {
-  const [q] = drawSidequests(1, excludeIds, extraPool);
-  return q || SIDEQUESTS[Math.floor(Math.random() * SIDEQUESTS.length)];
+export function drawOne(excludeIds = [], extraPool = [], basePool = SIDEQUESTS) {
+  const [q] = drawSidequests(1, excludeIds, extraPool, basePool);
+  return q || basePool[Math.floor(Math.random() * basePool.length)];
 }
 
-// Devuelve UNA dorada, evitando las que ya hiciste esta noche.
-export function drawGolden(excludeIds = []) {
-  const pool = GOLDEN_SIDEQUESTS.filter((g) => !excludeIds.includes(g.id));
-  const from = pool.length ? pool : GOLDEN_SIDEQUESTS;
+export function drawGolden(excludeIds = [], goldenPool = GOLDEN_SIDEQUESTS) {
+  const pool = goldenPool.filter((g) => !excludeIds.includes(g.id));
+  const from = pool.length ? pool : goldenPool;
   return from[Math.floor(Math.random() * from.length)];
 }
 
-// Elige un evento global al azar, evitando los ya usados.
 export function drawEvent(usedIds = []) {
   const pool = GLOBAL_EVENTS.filter((e) => !usedIds.includes(e.id));
   const from = pool.length ? pool : GLOBAL_EVENTS;
   return from[Math.floor(Math.random() * from.length)];
 }
 
-// Calcula el reward final de una misión según el evento activo.
+// ============================================================
+//  EFECTOS DE EVENTOS
+// ============================================================
 export function rewardWithEvent(quest, activeEvent) {
   let reward = quest.reward || 1;
   const eff = activeEvent && activeEvent.effect;
@@ -209,13 +271,11 @@ export function rewardWithEvent(quest, activeEvent) {
   return reward;
 }
 
-// Factor del bonus de aliado según el evento activo (2 con "Momento aliados").
 export function allyFactorWithEvent(activeEvent) {
   const eff = activeEvent && activeEvent.effect;
   return eff && eff.type === 'allyMultiplier' ? eff.factor : 1;
 }
 
-// ¿El evento activo permite cambiar sidequests gratis? ("Reparto libre")
 export function isFreeSwap(activeEvent) {
   return !!(activeEvent && activeEvent.effect && activeEvent.effect.type === 'freeSwap');
 }

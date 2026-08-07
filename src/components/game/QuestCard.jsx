@@ -9,7 +9,7 @@ export default function QuestCard({
   index,
   activeEvent,
   waiting,
-  witnessMode,
+  completeLabel = '✅ Completar',
   swapLabel,
   swapTitle,
   onComplete,
@@ -35,7 +35,7 @@ export default function QuestCard({
       ) : (
         <div className="row gap">
           <button className="btn primary" onClick={() => onComplete(quest)}>
-            {witnessMode ? '👀 Reclamar' : '✅ Completar'}
+            {completeLabel}
           </button>
           <button className="btn ghost small" onClick={() => onSwap(quest.id)} title={swapTitle}>
             {swapLabel}

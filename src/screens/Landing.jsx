@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - Landing (home: crear / unirse + emblema SVG)
+//  SIDEQUEST - Landing (home: crear / unirse + modo + validación)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Landing.jsx
 // ============================================================
 import { useState } from 'react';
@@ -13,10 +13,18 @@ export default function Landing({ onJoined }) {
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
   const [avatar, setAvatar] = useState(AVATARS[0]);
-  const [validationMode, setValidationMode] = useState('trust');
+  const [gameMode, setGameMode] = useState('local');       // 'local' | 'remote'
+  const [validationMode, setValidationMode] = useState('trust'); // 'trust' | 'witness' | 'photo'
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showHowTo, setShowHowTo] = useState(false);
+
+  // Al cambiar de modo, reseteamos la validación a "confianza" para no
+  // quedar en una combinación inválida (ej: testigo en modo a distancia).
+  function pickGameMode(gm) {
+    setGameMode(gm);
+    setValidationMode('trust');
+  }
 
   async function handleCreate() {
     if (!name.trim()) return setError('Poné tu nombre primero.');
@@ -26,6 +34,7 @@ export default function Landing({ onJoined }) {
       const { code: newCode, playerId } = await createRoom({
         hostName: name,
         hostAvatar: avatar,
+        gameMode,
         validationMode,
       });
       onJoined({ code: newCode, playerId, name: name.trim() });
@@ -49,7 +58,6 @@ export default function Landing({ onJoined }) {
     }
   }
 
-  // Bloque reutilizable: elegir personaje.
   const AvatarPicker = (
     <div className="field">
       <span>Elegí tu personaje</span>
@@ -72,6 +80,8 @@ export default function Landing({ onJoined }) {
     </div>
   );
 
+  const isRemote = gameMode === 'remote';
+
   return (
     <div className="screen center landing">
       <div className="hero">
@@ -82,15 +92,9 @@ export default function Landing({ onJoined }) {
 
       {!mode && (
         <div className="card stack">
-          <button className="btn primary big" onClick={() => setMode('create')}>
-            Crear sala
-          </button>
-          <button className="btn ghost big" onClick={() => setMode('join')}>
-            Unirme con código
-          </button>
-          <button className="btn link" onClick={() => setShowHowTo(true)}>
-            ❓ ¿Cómo se juega?
-          </button>
+          <button className="btn primary big" onClick={() => setMode('create')}>Crear sala</button>
+          <button className="btn ghost big" onClick={() => setMode('join')}>Unirme con código</button>
+          <button className="btn link" onClick={() => setShowHowTo(true)}>❓ ¿Cómo se juega?</button>
         </div>
       )}
 
@@ -98,37 +102,50 @@ export default function Landing({ onJoined }) {
         <div className="card stack">
           <label className="field">
             <span>Tu nombre</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Bren"
-              maxLength={16}
-              autoFocus
-            />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Bren" maxLength={16} autoFocus />
           </label>
 
           {AvatarPicker}
 
+          {/* Modo de juego */}
           <div className="field">
-            <span>¿Cómo se validan las sidequests?</span>
+            <span>¿Cómo se juntan?</span>
             <div className="toggle">
-              <button
-                className={validationMode === 'trust' ? 'on' : ''}
-                onClick={() => setValidationMode('trust')}
-              >
-                🤝 Por confianza
+              <button className={!isRemote ? 'on' : ''} onClick={() => pickGameMode('local')}>
+                🏠 Presencial
               </button>
-              <button
-                className={validationMode === 'witness' ? 'on' : ''}
-                onClick={() => setValidationMode('witness')}
-              >
-                👀 Por testigo
+              <button className={isRemote ? 'on' : ''} onClick={() => pickGameMode('remote')}>
+                🌐 A distancia
               </button>
             </div>
             <p className="muted small">
-              {validationMode === 'trust'
-                ? 'Tocás "Completar" y listo. Rápido y relajado.'
-                : 'Alguien de la mesa confirma con un toque. Cero discusiones.'}
+              {isRemote
+                ? 'Sidequests pensadas para videollamada / chat.'
+                : 'Sidequests para una juntada en persona.'}
+            </p>
+          </div>
+
+          {/* Validación (depende del modo) */}
+          <div className="field">
+            <span>¿Cómo se validan las sidequests?</span>
+            <div className="toggle">
+              <button className={validationMode === 'trust' ? 'on' : ''} onClick={() => setValidationMode('trust')}>
+                🤝 Por confianza
+              </button>
+              {isRemote ? (
+                <button className={validationMode === 'photo' ? 'on' : ''} onClick={() => setValidationMode('photo')}>
+                  📸 Con foto
+                </button>
+              ) : (
+                <button className={validationMode === 'witness' ? 'on' : ''} onClick={() => setValidationMode('witness')}>
+                  👀 Por testigo
+                </button>
+              )}
+            </div>
+            <p className="muted small">
+              {validationMode === 'trust' && 'Tocás "Completar" y listo. Rápido y relajado.'}
+              {validationMode === 'witness' && 'Alguien de la mesa confirma con un toque. Cero discusiones.'}
+              {validationMode === 'photo' && 'Subís una foto como evidencia. Se borra al terminar la partida.'}
             </p>
           </div>
 
@@ -136,9 +153,7 @@ export default function Landing({ onJoined }) {
           <button className="btn primary big" onClick={handleCreate} disabled={busy}>
             {busy ? 'Creando…' : 'Crear sala'}
           </button>
-          <button className="btn link" onClick={() => setMode(null)}>
-            ← Volver
-          </button>
+          <button className="btn link" onClick={() => setMode(null)}>← Volver</button>
         </div>
       )}
 
@@ -146,13 +161,7 @@ export default function Landing({ onJoined }) {
         <div className="card stack">
           <label className="field">
             <span>Tu nombre</span>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Bren"
-              maxLength={16}
-              autoFocus
-            />
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Bren" maxLength={16} autoFocus />
           </label>
 
           {AvatarPicker}
@@ -171,9 +180,7 @@ export default function Landing({ onJoined }) {
           <button className="btn primary big" onClick={handleJoin} disabled={busy}>
             {busy ? 'Entrando…' : 'Unirme'}
           </button>
-          <button className="btn link" onClick={() => setMode(null)}>
-            ← Volver
-          </button>
+          <button className="btn link" onClick={() => setMode(null)}>← Volver</button>
         </div>
       )}
 

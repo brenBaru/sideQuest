@@ -2,12 +2,14 @@
 //  SIDEQUEST - Game (orquestador de la pantalla de juego)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
 // ------------------------------------------------------------
-//  Ya NO hace todo: coordina hooks (datos + feedback) y delega
-//  el render a componentes chicos de components/game/.
+//  Coordina hooks (datos + feedback) y delega el render a
+//  componentes chicos de components/game/.
+//  Soporta modo a distancia: validación por foto + galería.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   completeSidequest,
+  completeSidequestWithPhoto,
   swapSidequest,
   requestWitness,
   confirmWitness,
@@ -20,6 +22,7 @@ import {
   completeGolden,
   discardGolden,
   endGame,
+  subscribeEvidence,
 } from '../lib/roomService.js';
 import { ENCARGO_COST, SWAP_COST, GOLDEN_THRESHOLD } from '../lib/constants.js';
 import { rewardWithEvent, isFreeSwap } from '../data/sidequests.js';
@@ -36,26 +39,36 @@ import WitnessAlert from '../components/game/WitnessAlert.jsx';
 import Ranking from '../components/game/Ranking.jsx';
 import WitnessModal from '../components/game/WitnessModal.jsx';
 import SendEncargoModal from '../components/game/SendEncargoModal.jsx';
+import PhotoEvidenceModal from '../components/game/PhotoEvidenceModal.jsx';
+import EvidenceGallery from '../components/game/EvidenceGallery.jsx';
 import Toast from '../components/game/Toast.jsx';
 
 export default function Game({ session, room }) {
   const { code, playerId, name } = session;
 
-  // --- Datos en tiempo real + feedback visual (extraídos a hooks) ---
   const { me, players, pendingForMe, pendingByMe, encargosForMe, encargosByMe } = useGameData(code, playerId);
   const { toast, floats, showToast, dismissToast, spawnFloat } = useToasts();
 
-  const [tab, setTab] = useState('quests');       // quests | ranking
+  const [tab, setTab] = useState('quests');       // quests | ranking | gallery
   const [witnessPick, setWitnessPick] = useState(null);
+  const [photoQuest, setPhotoQuest] = useState(null);
   const [encOpen, setEncOpen] = useState(false);
+  const [evidence, setEvidence] = useState([]);
 
   const bannerKey = `sq_trama_seen_${code}`;
   const [showTramaBanner, setShowTramaBanner] = useState(false);
 
   const witnessMode = room?.validationMode === 'witness';
+  const photoMode = room?.validationMode === 'photo';
   const tramaOn = room?.tramaEnabled;
   const activeEvent = room?.activeEvent || null;
   const swapFree = isFreeSwap(activeEvent);
+
+  // Galería solo en modo foto.
+  useEffect(() => {
+    if (!photoMode) return;
+    return subscribeEvidence(code, setEvidence);
+  }, [code, photoMode]);
 
   useEffect(() => {
     if (tramaOn && !localStorage.getItem(bannerKey)) setShowTramaBanner(true);
@@ -66,24 +79,20 @@ export default function Game({ session, room }) {
     setShowTramaBanner(false);
   }
 
-  // ✨ Prestigio animado.
   const shownPrestige = useCountUp(me?.prestige || 0);
 
-  // 🕵️ Tu aliado te sumó puntos.
   useOnIncrease(me?.allyBonus || 0, (delta) => {
     showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
     spawnFloat(`+${delta}`, 'ally');
     vibrate(10);
   });
 
-  // 📜 Te llegó un encargo.
   useOnIncrease(encargosForMe.length, () => {
     const last = encargosForMe[encargosForMe.length - 1];
     showToast(`📜 ${last?.emisorName || 'Alguien'} te mandó un encargo · +${last?.reward || 2} ✨`, 6000);
     vibrate([10, 40, 10]);
   });
 
-  // ✨ Se desbloqueó una Dorada.
   const prevGoldenId = useRef(null);
   useEffect(() => {
     const id = me?.goldenQuest?.id || null;
@@ -95,7 +104,6 @@ export default function Game({ session, room }) {
     prevGoldenId.current = id;
   }, [me?.goldenQuest?.id]);
 
-  // 🌩️ Cayó un evento global.
   const prevEventId = useRef(null);
   useEffect(() => {
     const id = activeEvent?.id || null;
@@ -112,13 +120,21 @@ export default function Game({ session, room }) {
 
   // -------- Handlers --------
   async function handleComplete(quest) {
-    if (witnessMode) {
+    if (photoMode) {
+      setPhotoQuest(quest);
+    } else if (witnessMode) {
       setWitnessPick(quest);
     } else {
       spawnFloat(`+${rewardWithEvent(quest, activeEvent)}`, 'gain');
       vibrate(15);
       await completeSidequest(code, playerId, quest.id);
     }
+  }
+
+  async function handleSubmitPhoto(dataUrl) {
+    spawnFloat(`+${rewardWithEvent(photoQuest, activeEvent)}`, 'gain');
+    vibrate(15);
+    await completeSidequestWithPhoto(code, playerId, name, photoQuest, dataUrl);
   }
 
   async function handleSwap(questId) {
@@ -156,6 +172,7 @@ export default function Game({ session, room }) {
   const toNextGolden = GOLDEN_THRESHOLD - ((me.completed || 0) % GOLDEN_THRESHOLD);
   const swapLabel = swapFree ? '🔄 Cambiar (gratis)' : '🔄 Cambiar';
   const swapTitle = swapFree ? 'Gratis con Reparto libre' : `Cuesta ${SWAP_COST} ✨`;
+  const completeLabel = photoMode ? '📸 Con foto' : witnessMode ? '👀 Reclamar' : '✅ Completar';
 
   return (
     <div className="screen">
@@ -202,6 +219,9 @@ export default function Game({ session, room }) {
       <nav className="tabs">
         <button className={tab === 'quests' ? 'on' : ''} onClick={() => setTab('quests')}>Mis sidequests</button>
         <button className={tab === 'ranking' ? 'on' : ''} onClick={() => setTab('ranking')}>Ranking</button>
+        {photoMode && (
+          <button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>📸 Galería</button>
+        )}
       </nav>
 
       {tab === 'quests' && (
@@ -221,7 +241,7 @@ export default function Game({ session, room }) {
               index={idx}
               activeEvent={activeEvent}
               waiting={pendingQuestIds.includes(q.id)}
-              witnessMode={witnessMode}
+              completeLabel={completeLabel}
               swapLabel={swapLabel}
               swapTitle={swapTitle}
               onComplete={handleComplete}
@@ -259,6 +279,7 @@ export default function Game({ session, room }) {
       )}
 
       {tab === 'ranking' && <Ranking players={players} meId={playerId} />}
+      {tab === 'gallery' && photoMode && <EvidenceGallery items={evidence} />}
 
       {witnessPick && (
         <WitnessModal
@@ -266,6 +287,14 @@ export default function Game({ session, room }) {
           others={others}
           onPick={handlePickWitness}
           onClose={() => setWitnessPick(null)}
+        />
+      )}
+
+      {photoQuest && (
+        <PhotoEvidenceModal
+          quest={photoQuest}
+          onSubmit={handleSubmitPhoto}
+          onClose={() => setPhotoQuest(null)}
         />
       )}
 
