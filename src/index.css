@@ -715,3 +715,38 @@ code { background: var(--bg-soft); padding: 2px 6px; border-radius: 6px; font-si
   width: 100%; max-height: 70vh; object-fit: contain;
   border-radius: 14px; border: 1px solid var(--line); background: #000;
 }
+
+/* Lista de jugadores con evidencias (chips tocables) */
+.profile-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.profile-chip {
+  display: flex; align-items: center; gap: 8px;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: 999px; padding: 8px 14px;
+  color: var(--text); cursor: pointer;
+  transition: transform .1s var(--ease), border-color .12s var(--ease);
+}
+.profile-chip:hover { border-color: var(--gold); transform: translateY(-2px); }
+.profile-chip:active { transform: scale(.97); }
+.profile-chip .pname { font-weight: 700; }
+
+/* Modal del perfil */
+.profile-modal { text-align: left; }
+.profile-modal h3 { text-align: center; }
+.profile-evidence {
+  display: flex; flex-direction: column; gap: 12px;
+  max-height: 62vh; overflow-y: auto; padding-right: 2px;
+}
+
+/* Evidencia en formato "ancho" (dentro del perfil) */
+.evidence-item.wide { cursor: default; }
+.evidence-item.wide:hover { transform: none; border-color: var(--line); }
+.evidence-item.wide img {
+  aspect-ratio: auto; max-height: 300px; object-fit: contain; background: #000;
+}
+.evidence-item.wide figcaption { padding: 8px 12px; }
+
+.lobby-pills {
+  display: flex; flex-wrap: wrap; gap: 8px;
+  justify-content: center; margin-top: 10px;
+}
+.lobby-pills .pill { margin-top: 0; }

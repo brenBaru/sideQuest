@@ -1,5 +1,5 @@
 // ============================================================
-//  SIDEQUEST - Results (pantalla final + reveal teatral de La Trama)
+//  SIDEQUEST - Results (reveal teatral de La Trama + álbum opcional)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Results.jsx
 // ------------------------------------------------------------
 //  Reveal por ACTOS (individual, con cartas que se dan vuelta):
@@ -7,19 +7,29 @@
 //   1) Tu aliado secreto (flip)
 //   2) A quién ayudaste (flip)
 //   3) Tu rival + veredicto (flip)
-//   4) Ranking + ganador + premios (+ Trama completa opcional)
-//  Si no hubo Trama (menos de 3 jugadores) va directo al Acto 4.
+//   4) Ranking + ganador + premios + ÁLBUM opcional (modo foto)
+//  El álbum deja entrar al "perfil" de cada jugador para ver sus
+//  retos con la foto de evidencia. Es OPCIONAL: si no querés, salís.
+//  Las fotos se borran cuando el HOST toca "Volver al inicio".
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
-import { subscribePlayers } from '../lib/roomService.js';
+import { subscribePlayers, subscribeEvidence, purgeEvidence } from '../lib/roomService.js';
 
 export default function Results({ session, room, onLeave }) {
   const [players, setPlayers] = useState([]);
-  const [step, setStep] = useState(0);      // acto actual
-  const [flipped, setFlipped] = useState(false); // carta del acto ya revelada
+  const [evidence, setEvidence] = useState([]);
+  const [step, setStep] = useState(0);
+  const [flipped, setFlipped] = useState(false);
   const [showTrama, setShowTrama] = useState(false);
+  const [profileId, setProfileId] = useState(null); // jugador cuyo "perfil" estoy viendo
+
+  const photoMode = room?.validationMode === 'photo';
 
   useEffect(() => subscribePlayers(session.code, setPlayers), [session.code]);
+  useEffect(() => {
+    if (!photoMode) return;
+    return subscribeEvidence(session.code, setEvidence);
+  }, [session.code, photoMode]);
 
   const byId = useMemo(() => {
     const m = {};
@@ -27,8 +37,18 @@ export default function Results({ session, room, onLeave }) {
     return m;
   }, [players]);
 
+  // Evidencias agrupadas por jugador.
+  const evidenceByPlayer = useMemo(() => {
+    const m = {};
+    evidence.forEach((ev) => {
+      (m[ev.playerId] = m[ev.playerId] || []).push(ev);
+    });
+    return m;
+  }, [evidence]);
+
   const winner = players[0];
   const me = byId[session.playerId];
+  const isHost = !!me?.isHost;
   const tramaOn = room?.tramaEnabled && players.some((p) => p.allyId);
 
   // Mi historia en La Trama
@@ -51,12 +71,19 @@ export default function Results({ session, room, onLeave }) {
     if (best <= 0) bestAlly = null;
   }
 
-  // Si no hay Trama, saltamos directo al acto final.
   const FINAL = 4;
   const startStep = tramaOn ? 0 : FINAL;
   useEffect(() => { setStep(startStep); }, [startStep]);
 
   function next() { setFlipped(false); setStep((s) => s + 1); }
+
+  // Al salir: si soy host, borro el álbum (las fotos son efímeras).
+  async function handleLeave() {
+    if (isHost && photoMode) {
+      try { await purgeEvidence(session.code); } catch { /* no crítico */ }
+    }
+    onLeave();
+  }
 
   // -------- Carta reversible reutilizable --------
   function FlipCard({ kind, teaser, person, children }) {
@@ -93,7 +120,6 @@ export default function Results({ session, room, onLeave }) {
             ))}
           </div>
 
-          {/* Acto 0 — Intro */}
           {step === 0 && (
             <div className="reveal-act">
               <span className="reveal-emoji">🎭</span>
@@ -103,7 +129,6 @@ export default function Results({ session, room, onLeave }) {
             </div>
           )}
 
-          {/* Acto 1 — Aliado */}
           {step === 1 && (
             <div className="reveal-act">
               <h2 className="reveal-title">🤝 Tu aliado secreto</h2>
@@ -117,7 +142,6 @@ export default function Results({ session, room, onLeave }) {
             </div>
           )}
 
-          {/* Acto 2 — A quién ayudaste */}
           {step === 2 && (
             <div className="reveal-act">
               <h2 className="reveal-title">😇 Tu protegido</h2>
@@ -135,7 +159,6 @@ export default function Results({ session, room, onLeave }) {
             </div>
           )}
 
-          {/* Acto 3 — Rival */}
           {step === 3 && (
             <div className="reveal-act">
               <h2 className="reveal-title">⚔️ Tu rival oculto</h2>
@@ -158,6 +181,9 @@ export default function Results({ session, room, onLeave }) {
   }
 
   // ============ ACTO FINAL — Resultados ============
+  const profilePlayer = profileId ? byId[profileId] : null;
+  const profileItems = profileId ? (evidenceByPlayer[profileId] || []) : [];
+
   return (
     <div className="screen center">
       <div className="results">
@@ -213,6 +239,25 @@ export default function Results({ session, room, onLeave }) {
           </>
         )}
 
+        {/* 📸 ÁLBUM OPCIONAL — la "noche" de cada jugador (solo modo foto) */}
+        {photoMode && evidence.length > 0 && (
+          <>
+            <h3 className="section-title">📸 La noche de cada jugador</h3>
+            <p className="muted small">Tocá a alguien para ver sus retos con la evidencia. Es opcional. 😄</p>
+            <div className="profile-list">
+              {players
+                .filter((p) => (evidenceByPlayer[p.id] || []).length > 0)
+                .map((p) => (
+                  <button className="profile-chip" key={p.id} onClick={() => setProfileId(p.id)}>
+                    <span className="avatar">{p.avatar}</span>
+                    <span className="pname">{p.name}</span>
+                    <span className="muted small">{(evidenceByPlayer[p.id] || []).length} 📸</span>
+                  </button>
+                ))}
+            </div>
+          </>
+        )}
+
         {/* Premios */}
         <h3 className="section-title">🏆 Premios de la noche</h3>
         {mostCompleted && (mostCompleted.completed || 0) > 0 && (
@@ -231,8 +276,33 @@ export default function Results({ session, room, onLeave }) {
           </div>
         )}
 
-        <button className="btn primary big" onClick={onLeave}>Volver al inicio</button>
+        <button className="btn primary big" onClick={handleLeave}>Volver al inicio</button>
+        {photoMode && evidence.length > 0 && isHost && (
+          <p className="muted small center-text">Al volver, el álbum de fotos se borra. 🗑️</p>
+        )}
       </div>
+
+      {/* Modal: perfil / "la noche" de un jugador */}
+      {profilePlayer && (
+        <div className="modal-backdrop" onClick={() => setProfileId(null)}>
+          <div className="card modal profile-modal" onClick={(e) => e.stopPropagation()}>
+            <h3>{profilePlayer.avatar} La noche de {profilePlayer.name}</h3>
+            {profileItems.length === 0 ? (
+              <p className="muted">No subió evidencias esta noche.</p>
+            ) : (
+              <div className="profile-evidence">
+                {profileItems.map((ev) => (
+                  <figure className="evidence-item wide" key={ev.id}>
+                    <img src={ev.dataUrl} alt={ev.questText} loading="lazy" />
+                    <figcaption><span className="muted small">{ev.questText}</span></figcaption>
+                  </figure>
+                ))}
+              </div>
+            )}
+            <button className="btn link" onClick={() => setProfileId(null)}>Cerrar</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

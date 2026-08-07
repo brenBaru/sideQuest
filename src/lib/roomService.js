@@ -202,8 +202,8 @@ export async function declineEncargo(code, encargoId) {
 }
 
 // ==================== EVIDENCIA POR FOTO (modo a distancia) ====================
-// Guarda la foto (dataURL comprimido) como evidencia efímera y completa la
-// misión. La evidencia se borra al terminar la partida (ver endGame).
+// Guarda la foto (dataURL comprimido) como evidencia y completa la misión.
+// La evidencia sobrevive hasta que el host cierra el álbum al final (purgeEvidence).
 export async function completeSidequestWithPhoto(code, playerId, playerName, quest, dataUrl) {
   if (!dataUrl) throw new Error('Falta la foto.');
   const evId = 'ev_' + makeId(8);
@@ -216,6 +216,17 @@ export async function completeSidequestWithPhoto(code, playerId, playerName, que
     createdAt: serverTimestamp(),
   });
   return completeSidequest(code, playerId, quest.id);
+}
+
+// Borra TODA la evidencia efímera de la sala.
+// Se llama al cerrar el álbum al final de la partida (desde Results, por el host).
+export async function purgeEvidence(code) {
+  try {
+    const evSnap = await getDocs(evidenceCol(code));
+    await Promise.all(evSnap.docs.map((d) => deleteDoc(d.ref)));
+  } catch (err) {
+    console.warn('No se pudo limpiar la evidencia (no crítico):', err);
+  }
 }
 
 // -------------------- Iniciar la partida + armar La Trama --------------------
@@ -393,15 +404,10 @@ export async function rejectWitness(code, pendingId) {
   await deleteDoc(doc(db, 'rooms', code, 'pending', pendingId));
 }
 
-// -------------------- Terminar la noche (borra la evidencia efímera) --------------------
+// -------------------- Terminar la noche --------------------
+// La evidencia por foto NO se borra acá: sobrevive para el "álbum" opcional
+// del reveal final. Se limpia con purgeEvidence() cuando el host cierra.
 export async function endGame(code) {
-  // La evidencia por foto SOLO dura la partida: la borramos al cerrar.
-  try {
-    const evSnap = await getDocs(evidenceCol(code));
-    await Promise.all(evSnap.docs.map((d) => deleteDoc(d.ref)));
-  } catch (err) {
-    console.warn('No se pudo limpiar la evidencia (no crítico):', err);
-  }
   await updateDoc(roomRef(code), { status: 'ended', endedAt: serverTimestamp() });
 }
 
@@ -442,7 +448,7 @@ export function subscribeEncargosByMe(code, myId, cb) {
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
 }
 
-// Galería de evidencias (modo a distancia).
+// Galería / álbum de evidencias (modo a distancia).
 export function subscribeEvidence(code, cb) {
   return onSnapshot(evidenceCol(code), (snap) => {
     const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

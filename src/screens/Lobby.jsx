@@ -2,16 +2,22 @@
 //  SIDEQUEST - Lobby (sala de espera + carga de misiones custom)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Lobby.jsx
 // ============================================================
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   subscribePlayers,
   startGame,
   addCustomQuest,
   removeCustomQuest,
 } from '../lib/roomService.js';
-import { useEffect } from 'react';
 import { TAGS } from '../data/sidequests.js';
 import HowToPlay from '../components/HowToPlay.jsx';
+
+// Etiqueta legible del modo de validación (incluye 'photo').
+function validationLabel(mode) {
+  if (mode === 'witness') return '👀 Validación por testigo';
+  if (mode === 'photo') return '📸 Validación por foto';
+  return '🤝 Validación por confianza';
+}
 
 export default function Lobby({ session, room, onLeave }) {
   const [players, setPlayers] = useState([]);
@@ -31,6 +37,7 @@ export default function Lobby({ session, room, onLeave }) {
   const isHost = me?.isHost;
   const canStart = players.length >= 3;
   const customQuests = room?.customQuests || [];
+  const isRemote = room?.gameMode === 'remote';
 
   async function handleStart() {
     setBusy(true);
@@ -68,9 +75,10 @@ export default function Lobby({ session, room, onLeave }) {
         <p className="muted">
           Compartí el código <strong>{session.code}</strong> para que se sumen desde el celu.
         </p>
-        <span className="pill">
-          {room?.validationMode === 'witness' ? '👀 Validación por testigo' : '🤝 Validación por confianza'}
-        </span>
+        <div className="lobby-pills">
+          <span className="pill">{isRemote ? '🌐 A distancia' : '🏠 Presencial'}</span>
+          <span className="pill">{validationLabel(room?.validationMode)}</span>
+        </div>
         <div>
           <button className="btn link" onClick={() => setShowHowTo(true)}>❓ ¿Cómo se juega?</button>
         </div>
