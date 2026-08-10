@@ -14,8 +14,9 @@ export default function EncargoCard({ encargo, onComplete, onDecline }) {
       <p className="quest-text">{encargo.text}</p>
       <div className="row gap">
         <button className="btn primary" onClick={() => onComplete(encargo)}>✅ Lo cumplí</button>
-        <button className="btn ghost small" onClick={() => onDecline(encargo.id)}>🙅 Pasar</button>
+        <button className="btn ghost small" onClick={() => onDecline(encargo)}>🙅 Rechazar</button>
       </div>
+      <p className="muted small">Si lo rechazás, {encargo.emisorName} recupera 1 ✨.</p>
     </div>
   );
 }

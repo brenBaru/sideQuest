@@ -37,6 +37,7 @@ import {
   ALLY_BONUS,
   ENCARGO_COST,
   ENCARGO_BROKER,
+  ENCARGO_DECLINE_COMP,
   SWAP_COST,
   GOLDEN_THRESHOLD,
 } from './constants.js';
@@ -60,8 +61,8 @@ export async function createRoom({ hostName, hostAvatar, validationMode, gameMod
 
   await setDoc(roomRef(code), {
     status: 'lobby',
-    gameMode: gameMode || 'local',            // 'local' (presencial) | 'remote' (a distancia)
-    validationMode: validationMode || 'trust', // 'trust' | 'witness' | 'photo'
+    gameMode: gameMode || 'local',
+    validationMode: validationMode || 'trust',
     createdAt: serverTimestamp(),
     playerCount: 0,
     customQuests: [],
@@ -148,34 +149,41 @@ export async function clearEvent(code) {
   await updateDoc(roomRef(code), { activeEvent: null });
 }
 
-// ==================== ENCARGOS ====================
-export async function sendEncargo(code, emisor, target, text, reward) {
+// ==================== ENCARGOS (sidequests dirigidas) ====================
+// Envía un encargo a UNO o VARIOS destinatarios. Cuesta ENCARGO_COST por
+// destinatario. Crea un documento por cada target.
+export async function sendEncargo(code, emisor, targets, text, reward) {
+  const list = (Array.isArray(targets) ? targets : [targets]).filter(Boolean);
   const clean = (text || '').trim();
   if (!clean) throw new Error('Escribí qué le encargás.');
-  if (!target?.id) throw new Error('Elegí a quién se lo mandás.');
-  if (target.id === emisor.id) throw new Error('No podés enviarte un encargo a vos.');
+  if (list.length === 0) throw new Error('Elegí al menos una persona.');
+  if (list.some((t) => t.id === emisor.id)) throw new Error('No podés enviarte un encargo a vos.');
 
-  const encId = 'enc_' + makeId(8);
-  const encRef = doc(db, 'rooms', code, 'encargos', encId);
+  const totalCost = ENCARGO_COST * list.length;
+  const created = list.map((t) => ({ target: t, id: 'enc_' + makeId(8) }));
 
   await runTransaction(db, async (tx) => {
     const eRef = playerRef(code, emisor.id);
     const eSnap = await tx.get(eRef);
     if (!eSnap.exists()) throw new Error('Jugador no encontrado.');
     const eData = eSnap.data();
-    if ((eData.prestige || 0) < ENCARGO_COST) {
-      throw new Error(`Te faltan ✨: enviar un encargo cuesta ${ENCARGO_COST}.`);
+    if ((eData.prestige || 0) < totalCost) {
+      throw new Error(`Te faltan ✨: mandar a ${list.length} cuesta ${totalCost}.`);
     }
-    tx.update(eRef, { prestige: (eData.prestige || 0) - ENCARGO_COST });
-    tx.set(encRef, {
-      emisorId: emisor.id, emisorName: emisor.name, emisorAvatar: emisor.avatar || '📜',
-      targetId: target.id, targetName: target.name,
-      text: clean, reward: Number(reward) || 2, createdAt: serverTimestamp(),
+    tx.update(eRef, { prestige: (eData.prestige || 0) - totalCost });
+    created.forEach(({ target, id }) => {
+      const encRef = doc(db, 'rooms', code, 'encargos', id);
+      tx.set(encRef, {
+        emisorId: emisor.id, emisorName: emisor.name, emisorAvatar: emisor.avatar || '📜',
+        targetId: target.id, targetName: target.name,
+        text: clean, reward: Number(reward) || 2, createdAt: serverTimestamp(),
+      });
     });
   });
-  return encId;
+  return created.map((c) => c.id);
 }
 
+// El destinatario CUMPLE: gana la recompensa; el emisor gana su comisión.
 export async function completeEncargo(code, encargo) {
   await runTransaction(db, async (tx) => {
     const tRef = playerRef(code, encargo.targetId);
@@ -197,13 +205,23 @@ export async function completeEncargo(code, encargo) {
   await deleteDoc(doc(db, 'rooms', code, 'encargos', encargo.id));
 }
 
-export async function declineEncargo(code, encargoId) {
-  await deleteDoc(doc(db, 'rooms', code, 'encargos', encargoId));
+// El destinatario RECHAZA: el emisor recupera un consuelo (ENCARGO_DECLINE_COMP).
+// La compensación viene "del sistema": nadie queda en negativo (sin eliminación).
+export async function declineEncargo(code, encargo) {
+  await runTransaction(db, async (tx) => {
+    if (encargo.emisorId) {
+      const eRef = playerRef(code, encargo.emisorId);
+      const eSnap = await tx.get(eRef);
+      if (eSnap.exists()) {
+        const e = eSnap.data();
+        tx.update(eRef, { prestige: (e.prestige || 0) + ENCARGO_DECLINE_COMP });
+      }
+    }
+    tx.delete(doc(db, 'rooms', code, 'encargos', encargo.id));
+  });
 }
 
 // ==================== EVIDENCIA POR FOTO (modo a distancia) ====================
-// Guarda la foto (dataURL comprimido) como evidencia y completa la misión.
-// La evidencia sobrevive hasta que el host cierra el álbum al final (purgeEvidence).
 export async function completeSidequestWithPhoto(code, playerId, playerName, quest, dataUrl) {
   if (!dataUrl) throw new Error('Falta la foto.');
   const evId = 'ev_' + makeId(8);
@@ -218,8 +236,6 @@ export async function completeSidequestWithPhoto(code, playerId, playerName, que
   return completeSidequest(code, playerId, quest.id);
 }
 
-// Borra TODA la evidencia efímera de la sala.
-// Se llama al cerrar el álbum al final de la partida (desde Results, por el host).
 export async function purgeEvidence(code) {
   try {
     const evSnap = await getDocs(evidenceCol(code));
@@ -448,7 +464,6 @@ export function subscribeEncargosByMe(code, myId, cb) {
   return onSnapshot(q, (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))));
 }
 
-// Galería / álbum de evidencias (modo a distancia).
 export function subscribeEvidence(code, cb) {
   return onSnapshot(evidenceCol(code), (snap) => {
     const items = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

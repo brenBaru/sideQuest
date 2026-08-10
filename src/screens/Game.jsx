@@ -3,8 +3,8 @@
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
 // ------------------------------------------------------------
 //  Coordina hooks (datos + feedback) y delega el render a
-//  componentes chicos de components/game/.
-//  Soporta modo a distancia: validación por foto + galería.
+//  componentes de components/game/. Soporta modo a distancia
+//  (foto + galería) y encargos a uno o varios destinatarios.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -64,7 +64,6 @@ export default function Game({ session, room }) {
   const activeEvent = room?.activeEvent || null;
   const swapFree = isFreeSwap(activeEvent);
 
-  // Galería solo en modo foto.
   useEffect(() => {
     if (!photoMode) return;
     return subscribeEvidence(code, setEvidence);
@@ -160,8 +159,13 @@ export default function Game({ session, room }) {
     await completeEncargo(code, enc);
   }
 
-  function handleSendEncargo(target, text, reward) {
-    return sendEncargo(code, { id: playerId, name, avatar: me.avatar }, target, text, reward);
+  async function handleDeclineEncargo(enc) {
+    await declineEncargo(code, enc);
+  }
+
+  // Envío de encargo a UNO o VARIOS destinatarios.
+  function handleSendEncargo(targets, text, reward) {
+    return sendEncargo(code, { id: playerId, name, avatar: me.avatar }, targets, text, reward);
   }
 
   if (!me) return <div className="screen center"><p className="muted">Cargando…</p></div>;
@@ -203,7 +207,7 @@ export default function Game({ session, room }) {
           key={enc.id}
           encargo={enc}
           onComplete={handleCompleteEncargo}
-          onDecline={(id) => declineEncargo(code, id)}
+          onDecline={handleDeclineEncargo}
         />
       ))}
 
@@ -261,7 +265,7 @@ export default function Game({ session, room }) {
             disabled={!canAffordEncargo}
             title={canAffordEncargo ? '' : `Necesitás ${ENCARGO_COST} ✨`}
           >
-            📜 Enviar un encargo {canAffordEncargo ? `(cuesta ${ENCARGO_COST} ✨)` : `(te faltan ✨)`}
+            📜 Enviar un encargo {canAffordEncargo ? `(${ENCARGO_COST} ✨ c/u)` : `(te faltan ✨)`}
           </button>
 
           {encargosByMe.length > 0 && (
@@ -299,7 +303,12 @@ export default function Game({ session, room }) {
       )}
 
       {encOpen && (
-        <SendEncargoModal others={others} onSend={handleSendEncargo} onClose={() => setEncOpen(false)} />
+        <SendEncargoModal
+          others={others}
+          budget={me.prestige || 0}
+          onSend={handleSendEncargo}
+          onClose={() => setEncOpen(false)}
+        />
       )}
 
       {toast && <Toast text={toast.text} onClick={dismissToast} />}

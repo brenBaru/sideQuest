@@ -2,14 +2,14 @@
 //  SIDEQUEST - Catálogo de misiones
 //  UBICACIÓN EN EL PROYECTO:  src/data/sidequests.js
 // ------------------------------------------------------------
-//  Hay DOS juegos de sidequests, bien separados:
+//  Dos juegos de sidequests, bien separados:
 //    • SIDEQUESTS         -> modo PRESENCIAL (juntada en persona)
 //    • REMOTE_SIDEQUESTS  -> modo A DISTANCIA (videollamada / chat)
-//  Lo mismo con las doradas (GOLDEN_SIDEQUESTS / REMOTE_GOLDEN_SIDEQUESTS).
+//  Y sus doradas (GOLDEN_SIDEQUESTS / REMOTE_GOLDEN_SIDEQUESTS).
 //
-//  👉 Para AGREGAR misiones: sumalas al array que corresponda según
-//     el modo. Presencial abajo de SIDEQUESTS; a distancia abajo de
-//     REMOTE_SIDEQUESTS.
+//  👉 Para AGREGAR misiones: sumalas al array del modo que
+//     corresponda. Presencial abajo de SIDEQUESTS; a distancia
+//     abajo de REMOTE_SIDEQUESTS.
 //
 //  tags válidos: social, trade, coop, movement, stealth, risk
 // ============================================================
@@ -18,97 +18,99 @@ export const TAGS = ['social', 'trade', 'coop', 'movement', 'stealth', 'risk'];
 
 // ============================================================
 //  🏠  SIDEQUESTS PRESENCIALES
+//  Pensadas para una noche de juegos con grupo grande y muchos
+//  juegos de roles ocultos / deducción social (acusaciones,
+//  alianzas, faroleo, votaciones). Todas se cumplen ALREDEDOR de
+//  las partidas, nunca dependen de ganar, y son verificables.
 // ============================================================
 export const SIDEQUESTS = [
   // ---------- SOCIAL ----------
-  { id: 's01', text: 'Conseguí que alguien repita una frase tuya sin darse cuenta.', tag: 'stealth', reward: 1 },
-  { id: 's02', text: 'Hacé reír a tres personas distintas antes de que termine la próxima partida.', tag: 'social', reward: 2 },
-  { id: 's03', text: 'Lográ que alguien te choque los cinco sin pedirlo vos.', tag: 'stealth', reward: 1 },
-  { id: 's04', text: 'Conseguí que dos personas te llamen por un apodo nuevo.', tag: 'social', reward: 2 },
-  { id: 's05', text: 'Iniciá una charla sobre algo que NO sea un juego y sumá a 3 personas.', tag: 'social', reward: 2 },
-  { id: 's06', text: 'Lográ que alguien te defienda en voz alta durante una partida.', tag: 'social', reward: 2 },
-  { id: 's07', text: 'Hacé un cumplido sincero a alguien y que te agradezca.', tag: 'social', reward: 1 },
-  { id: 's08', text: 'Conseguí que alguien te cuente una anécdota de más de un minuto.', tag: 'social', reward: 2 },
-  { id: 's09', text: 'Lográ que el grupo cante o tararee algo aunque sea 5 segundos.', tag: 'risk', reward: 3 },
-  { id: 's10', text: 'Descubrí algo que no sabías de alguien de la mesa.', tag: 'social', reward: 1 },
-  { id: 's11', text: 'Conseguí que dos personas se pongan de acuerdo en su comida/bebida favorita.', tag: 'social', reward: 2 },
-  { id: 's12', text: 'Lográ que alguien te pida consejo sobre cualquier cosa.', tag: 'social', reward: 2 },
+  { id: 's01', text: 'Lográ que tres personas distintas te digan "confío en vos" durante la noche.', tag: 'social', reward: 2 },
+  { id: 's02', text: 'Conseguí que alguien te cuente cuál fue su peor jugada de la noche.', tag: 'social', reward: 1 },
+  { id: 's03', text: 'Hacé que dos personas descubran algo que tienen en común y no sabían.', tag: 'social', reward: 2 },
+  { id: 's04', text: 'Presentá formalmente a dos personas que casi no se hablaron.', tag: 'social', reward: 2 },
+  { id: 's05', text: 'Hacé reír a alguien que estaba muy metido/serio en una partida.', tag: 'social', reward: 1 },
+  { id: 's06', text: 'Conseguí que alguien te pida que le expliques las reglas de un juego.', tag: 'social', reward: 1 },
+  { id: 's07', text: 'Lográ que el grupo se ponga de acuerdo para pedir o servir algo de comer.', tag: 'social', reward: 2 },
+  { id: 's08', text: 'Conseguí un cumplido genuino de alguien con quien todavía no habías hablado.', tag: 'social', reward: 2 },
+  { id: 's09', text: 'Lográ que alguien te ponga un apodo espontáneo que quede toda la noche.', tag: 'social', reward: 3 },
+  { id: 's10', text: 'Conseguí que alguien te cuente a quién sospechaba en la última partida.', tag: 'social', reward: 1 },
+  { id: 's11', text: 'Hacé que tres personas brinden con vos.', tag: 'social', reward: 2 },
+  { id: 's12', text: 'Lográ que alguien te agradezca públicamente por algo (una ayuda, una salvada).', tag: 'social', reward: 2 },
 
-  // ---------- TRADE ----------
-  { id: 't01', text: 'Hacé un intercambio (lo que sea) con alguien de la mesa.', tag: 'trade', reward: 1 },
-  { id: 't02', text: 'Conseguí que alguien RECHACE una oferta tuya.', tag: 'trade', reward: 1 },
-  { id: 't03', text: 'Convencé a dos personas de cerrar un trato entre ellas.', tag: 'trade', reward: 3 },
-  { id: 't04', text: 'Lográ que alguien te preste un objeto sin que se lo pidas directamente.', tag: 'stealth', reward: 2 },
-  { id: 't05', text: 'Negociá quién elige el próximo juego y salite con la tuya.', tag: 'trade', reward: 2 },
-  { id: 't06', text: 'Conseguí que alguien acepte un trato que claramente lo perjudica.', tag: 'risk', reward: 3 },
-  { id: 't07', text: 'Intercambiá algo de comida o bebida con dos personas distintas.', tag: 'trade', reward: 2 },
-  { id: 't08', text: 'Hacé de mediador/a en una discusión (de un juego) y que se resuelva.', tag: 'trade', reward: 3 },
-  { id: 't09', text: 'Conseguí que alguien te "deba una" para más tarde.', tag: 'trade', reward: 2 },
-  { id: 't10', text: 'Lográ un trato donde vos y otra persona ganen algo cada uno.', tag: 'trade', reward: 2 },
-  { id: 't11', text: 'Ofrecé un trueque tan malo que te digan que no dos veces seguidas.', tag: 'stealth', reward: 2 },
-  { id: 't12', text: 'Conseguí que alguien cambie de opinión sobre qué jugar.', tag: 'trade', reward: 2 },
+  // ---------- TRADE / NEGOCIACIÓN ----------
+  { id: 't01', text: 'Cerrá un pacto de "no atacarnos" con alguien y respetalo una partida entera.', tag: 'trade', reward: 2 },
+  { id: 't02', text: 'Convencé a alguien de votar o acusar a quien vos quieras en un juego.', tag: 'trade', reward: 3 },
+  { id: 't03', text: 'Lográ que alguien te "deba una" y cobrátela más tarde en la noche.', tag: 'trade', reward: 3 },
+  { id: 't04', text: 'Negociá un intercambio de asientos con alguien.', tag: 'trade', reward: 1 },
+  { id: 't05', text: 'Conseguí que alguien te revele (o te mienta sobre) su rol en un juego oculto.', tag: 'trade', reward: 2 },
+  { id: 't06', text: 'Hacé de testigo/garante mientras dos personas cierran un trato.', tag: 'trade', reward: 2 },
+  { id: 't07', text: 'Convencé al grupo de jugar el próximo juego que proponés vos.', tag: 'trade', reward: 3 },
+  { id: 't08', text: 'Lográ que alguien cambie su voto o su acusación solo por tu palabra.', tag: 'trade', reward: 3 },
+  { id: 't09', text: 'Ofrecé "información" (real o inventada) y que alguien la use en una partida.', tag: 'trade', reward: 2 },
+  { id: 't10', text: 'Conseguí que alguien acepte cubrirte o protegerte en un juego.', tag: 'trade', reward: 2 },
+  { id: 't11', text: 'Negociá quién reparte, modera o arranca explicando el próximo juego.', tag: 'trade', reward: 2 },
+  { id: 't12', text: 'Ofrecé un trato tan malo que te digan que no dos veces seguidas.', tag: 'stealth', reward: 2 },
 
   // ---------- COOP ----------
-  { id: 'c01', text: 'Regalá esta misión a alguien. Si la completa, ganan los dos.', tag: 'coop', reward: 2 },
-  { id: 'c02', text: 'Armá una alianza de palabra con alguien que dure una partida entera.', tag: 'coop', reward: 2 },
-  { id: 'c03', text: 'Ayudá a alguien a completar SU sidequest (que te lo confirme).', tag: 'coop', reward: 2 },
-  { id: 'c04', text: 'Pónganse de acuerdo con otra persona para decir la misma palabra a la vez.', tag: 'coop', reward: 2 },
-  { id: 'c05', text: 'Formá un dúo y ganen (o pierdan) juntos una ronda de cualquier juego.', tag: 'coop', reward: 2 },
-  { id: 'c06', text: 'Choca los cinco con alguien justo después de que le vaya bien en un juego.', tag: 'coop', reward: 1 },
-  { id: 'c07', text: 'Prometé en secreto ayudar a alguien y cumplilo en la próxima partida.', tag: 'coop', reward: 3 },
-  { id: 'c08', text: 'Compartí algo tuyo (comida, bebida, un asiento) con dos personas.', tag: 'coop', reward: 2 },
-  { id: 'c09', text: 'Convencé a alguien de aliarse con vos "contra" el resto en un juego.', tag: 'coop', reward: 2 },
-  { id: 'c10', text: 'Que dos personas te agradezcan por ayudarlas en la misma partida.', tag: 'coop', reward: 3 },
-  { id: 'c11', text: 'Regalá tu turno o una ventaja a alguien en algún juego.', tag: 'coop', reward: 2 },
-  { id: 'c12', text: 'Armá un brindis en equipo con al menos otras dos personas.', tag: 'coop', reward: 2 },
+  { id: 'c01', text: 'Formá una alianza secreta con alguien que dure un juego entero.', tag: 'coop', reward: 2 },
+  { id: 'c02', text: 'Salvá a alguien de ser eliminado o acusado injustamente en una partida.', tag: 'coop', reward: 3 },
+  { id: 'c03', text: 'Coordiná con alguien para votar igual dos veces seguidas.', tag: 'coop', reward: 2 },
+  { id: 'c04', text: 'Ayudá a alguien despistado a entender un juego (que te lo agradezca).', tag: 'coop', reward: 2 },
+  { id: 'c05', text: 'Ganá o perdé un juego en equipo con alguien con quien nunca habías jugado.', tag: 'coop', reward: 2 },
+  { id: 'c06', text: 'Regalá esta misión a alguien. Si la completa, ganan los dos.', tag: 'coop', reward: 2 },
+  { id: 'c07', text: 'Armá un dúo y defiendan la misma teoría en un juego de deducción.', tag: 'coop', reward: 3 },
+  { id: 'c08', text: 'Cubrí la mentira de otra persona en un juego de roles ocultos.', tag: 'coop', reward: 3 },
+  { id: 'c09', text: 'Chocá los cinco con alguien justo después de una buena jugada suya.', tag: 'coop', reward: 1 },
+  { id: 'c10', text: 'Compartí algo tuyo (bebida, comida, un asiento) con dos personas.', tag: 'coop', reward: 2 },
+  { id: 'c11', text: 'Prometé lealtad a alguien y cumplila hasta el final de un juego.', tag: 'coop', reward: 2 },
+  { id: 'c12', text: 'Hacé que dos personas que no se conocían terminen jugando juntas.', tag: 'coop', reward: 2 },
 
-  // ---------- MOVEMENT ----------
-  { id: 'm01', text: 'Terminá una partida habiéndote sentado al lado de 3 personas distintas.', tag: 'movement', reward: 2 },
-  { id: 'm02', text: 'Cambiate de lugar antes de la próxima partida sin que nadie te lo pida.', tag: 'movement', reward: 1 },
-  { id: 'm03', text: 'Lográ que dos personas intercambien asientos.', tag: 'movement', reward: 2 },
-  { id: 'm04', text: 'Jugá una partida con alguien con quien no jugaste en toda la noche.', tag: 'movement', reward: 2 },
-  { id: 'm05', text: 'Sentate en la punta opuesta de la mesa a donde estás ahora.', tag: 'movement', reward: 1 },
-  { id: 'm06', text: 'Armá vos el grupo/los equipos de la próxima partida.', tag: 'movement', reward: 2 },
-  { id: 'm07', text: 'Lográ que el grupo se reacomode en círculo (o cambie de sala/mesa).', tag: 'risk', reward: 3 },
-  { id: 'm08', text: 'Estrená un juego que todavía no se haya jugado esta noche.', tag: 'movement', reward: 3 },
-  { id: 'm09', text: 'Quedá en el mismo equipo que la persona a tu derecha, dos veces seguidas.', tag: 'movement', reward: 2 },
-  { id: 'm10', text: 'Hacé que alguien que estaba mirando se sume a jugar.', tag: 'movement', reward: 2 },
-  { id: 'm11', text: 'Cambiá de asiento cada vez que empiece un juego, durante dos juegos.', tag: 'movement', reward: 2 },
-  { id: 'm12', text: 'Lográ estar en un equipo distinto en dos partidas seguidas.', tag: 'movement', reward: 1 },
+  // ---------- MOVEMENT (grupo grande) ----------
+  { id: 'm01', text: 'Jugá tu próxima partida en una mesa/grupo distinto al anterior.', tag: 'movement', reward: 2 },
+  { id: 'm02', text: 'Sentate al lado de alguien con quien todavía no compartiste mesa.', tag: 'movement', reward: 1 },
+  { id: 'm03', text: 'Quedá en el equipo opuesto al de tu mejor amigo/a en un juego.', tag: 'movement', reward: 2 },
+  { id: 'm04', text: 'Armá vos las mesas o los equipos de la próxima ronda.', tag: 'movement', reward: 2 },
+  { id: 'm05', text: 'Terminá la noche habiendo jugado con al menos 6 personas distintas.', tag: 'movement', reward: 3 },
+  { id: 'm06', text: 'Hacé que alguien que estaba solo mirando se sume a jugar.', tag: 'movement', reward: 2 },
+  { id: 'm07', text: 'Rotá de mesa apenas termine un juego, sin que nadie te lo pida.', tag: 'movement', reward: 1 },
+  { id: 'm08', text: 'Uní a dos grupitos separados en una sola mesa para un juego.', tag: 'movement', reward: 3 },
+  { id: 'm09', text: 'Estrená un juego que todavía no jugó nadie esta noche.', tag: 'movement', reward: 3 },
+  { id: 'm10', text: 'Sentate en la cabecera y "dirigí" el ritmo de una partida.', tag: 'movement', reward: 2 },
+  { id: 'm11', text: 'Lográ que dos personas intercambien de mesa.', tag: 'movement', reward: 2 },
+  { id: 'm12', text: 'Jugá dos juegos seguidos en equipos totalmente distintos.', tag: 'movement', reward: 1 },
 
   // ---------- STEALTH ----------
-  { id: 'x01', text: 'Meté una palabra rara en una charla y que nadie la note.', tag: 'stealth', reward: 2 },
-  { id: 'x02', text: 'Lográ que alguien use una palabra inventada por vos.', tag: 'stealth', reward: 3 },
-  { id: 'x03', text: 'Sacá una foto grupal SIN decir la palabra "foto".', tag: 'stealth', reward: 3 },
-  { id: 'x04', text: 'Hacé que alguien crea que perdiste cuando ganaste (o al revés).', tag: 'stealth', reward: 2 },
-  { id: 'x05', text: 'Deslizá una mentira inofensiva y que nadie la cuestione.', tag: 'stealth', reward: 2 },
-  { id: 'x06', text: 'Copiá disimuladamente un gesto de alguien 3 veces sin que se dé cuenta.', tag: 'stealth', reward: 2 },
-  { id: 'x07', text: 'Lográ que alguien repita un gesto que hiciste vos primero.', tag: 'stealth', reward: 2 },
-  { id: 'x08', text: 'Introducí un tema de conversación sin que se note que fuiste vos.', tag: 'stealth', reward: 2 },
-  { id: 'x09', text: 'Conseguí que alguien diga tu palabra secreta: "dale".', tag: 'stealth', reward: 1 },
-  { id: 'x10', text: 'Hacé que el grupo se ría de un chiste sin revelar que era tu plan.', tag: 'stealth', reward: 2 },
-  { id: 'x11', text: 'Pasá una partida entera sin decir "no" ni una vez.', tag: 'risk', reward: 3 },
-  { id: 'x12', text: 'Lográ que alguien adopte una muletilla tuya durante la noche.', tag: 'stealth', reward: 3 },
+  { id: 'x01', text: 'Ganá un juego de roles ocultos sin que sospechen de vos hasta el final.', tag: 'stealth', reward: 4 },
+  { id: 'x02', text: 'Mentí sobre tu rol en un juego oculto y que te crean.', tag: 'stealth', reward: 3 },
+  { id: 'x03', text: 'Acusá en broma a alguien inocente y que otra persona te siga la teoría.', tag: 'stealth', reward: 3 },
+  { id: 'x04', text: 'Meté una palabra rara en tus pistas (Musa, Hues, etc.) sin que la noten.', tag: 'stealth', reward: 2 },
+  { id: 'x05', text: 'Copiá disimuladamente un gesto de alguien 3 veces sin que se dé cuenta.', tag: 'stealth', reward: 2 },
+  { id: 'x06', text: 'Plantá una teoría y lográ que alguien la repita como si fuera suya.', tag: 'stealth', reward: 3 },
+  { id: 'x07', text: 'Deslizá una pista falsa y que alguien la tome como verdadera.', tag: 'stealth', reward: 2 },
+  { id: 'x08', text: 'Pasá un juego entero sin que nadie te acuse ni una vez.', tag: 'stealth', reward: 2 },
+  { id: 'x09', text: 'Conseguí que sospechen de otra persona por algo que hiciste vos.', tag: 'stealth', reward: 3 },
+  { id: 'x10', text: 'Lográ que alguien use una palabra inventada por vos.', tag: 'stealth', reward: 3 },
+  { id: 'x11', text: 'Sacá una foto grupal SIN decir la palabra "foto".', tag: 'stealth', reward: 3 },
+  { id: 'x12', text: 'Convencé a alguien de que vas perdiendo cuando en realidad vas ganando.', tag: 'stealth', reward: 2 },
 
-  // ---------- RISK ----------
-  { id: 'r01', text: 'Lográ que 3 personas brinden con vos en los próximos 10 minutos.', tag: 'risk', reward: 3 },
-  { id: 'r02', text: 'Hacé que el grupo entero se ría de algo que dijiste en menos de 30 segundos.', tag: 'risk', reward: 3 },
-  { id: 'r03', text: 'Proponé una mini-regla nueva para la próxima partida y que la acepten.', tag: 'risk', reward: 3 },
-  { id: 'r04', text: 'Conseguí que alguien te agradezca públicamente por algo.', tag: 'social', reward: 2 },
-  { id: 'r05', text: 'Sé la primera persona en explicar las reglas del próximo juego.', tag: 'risk', reward: 2 },
-  { id: 'r06', text: 'Proponé un mini-torneo o desafío y que al menos 3 se sumen.', tag: 'risk', reward: 4 },
-  { id: 'r07', text: 'Hacé una predicción en voz alta sobre la próxima partida y que se cumpla.', tag: 'risk', reward: 3 },
-  { id: 'r08', text: 'Conseguí que el grupo vote algo (lo que sea) a mano alzada.', tag: 'risk', reward: 3 },
-  { id: 'r09', text: 'Guardá esta misión al menos 30 minutos antes de reclamarla.', tag: 'risk', reward: 4 },
-  { id: 'r10', text: 'No completes ninguna otra sidequest durante la próxima partida y después reclamá esta.', tag: 'risk', reward: 3 },
-  { id: 'r11', text: 'Lográ ganar (o quedar segundo) en el próximo juego que juegues.', tag: 'risk', reward: 3 },
-  { id: 'r12', text: 'Hacé un anuncio dramático de 10 segundos y que todos te presten atención.', tag: 'risk', reward: 3 },
+  // ---------- RISK / OSADAS ----------
+  { id: 'r01', text: 'Acusá en voz alta a quien va ganando y armá revuelo en la mesa.', tag: 'risk', reward: 3 },
+  { id: 'r02', text: 'Proponé una regla casera nueva y que el grupo la adopte.', tag: 'risk', reward: 3 },
+  { id: 'r03', text: 'Hacé un discurso dramático de 15 segundos defendiéndote (o acusando).', tag: 'risk', reward: 3 },
+  { id: 'r04', text: 'Predecí en voz alta quién gana el próximo juego y acertá.', tag: 'risk', reward: 3 },
+  { id: 'r05', text: 'Conseguí que el grupo entero vote algo a mano alzada.', tag: 'risk', reward: 3 },
+  { id: 'r06', text: 'Organizá un mini-torneo relámpago de algún juego y que se dispute.', tag: 'risk', reward: 4 },
+  { id: 'r07', text: 'Sé quien explica las reglas del próximo juego a toda la mesa.', tag: 'risk', reward: 2 },
+  { id: 'r08', text: 'Lográ que 5 personas brinden con vos en 10 minutos.', tag: 'risk', reward: 3 },
+  { id: 'r09', text: 'Proponé un "castigo" divertido para quien pierda y que se aplique.', tag: 'risk', reward: 3 },
+  { id: 'r10', text: 'Ganá una discusión de deducción defendiendo algo que vos sabías falso.', tag: 'risk', reward: 4 },
+  { id: 'r11', text: 'Hacé reír a toda una mesa con una acusación absurda.', tag: 'risk', reward: 2 },
+  { id: 'r12', text: 'Guardá esta misión al menos 30 minutos antes de reclamarla.', tag: 'risk', reward: 4 },
 ];
 
 // ============================================================
 //  🌐  SIDEQUESTS A DISTANCIA (videollamada / chat)
-//  Muchas producen naturalmente una foto/captura, ideal para la
-//  validación por evidencia.
 // ============================================================
 export const REMOTE_SIDEQUESTS = [
   // ---------- SOCIAL ----------
@@ -155,8 +157,7 @@ export const REMOTE_SIDEQUESTS = [
 ];
 
 // ============================================================
-//  ✨ DORADAS PRESENCIALES
-//  Para agregar: id único gNN, reward 5 o 6.
+//  ✨ DORADAS PRESENCIALES  (id gNN, reward 5 o 6)
 // ============================================================
 export const GOLDEN_SIDEQUESTS = [
   { id: 'g01', text: 'Lográ que tres personas usen una palabra inventada por vos durante la noche.', tag: 'stealth', reward: 6 },
@@ -174,11 +175,12 @@ export const GOLDEN_SIDEQUESTS = [
   { id: 'g13', text: 'Hacé que dos personas que casi no hablaron entre sí armen un dúo o alianza.', tag: 'coop', reward: 6 },
   { id: 'g14', text: 'Lográ que alguien más invente una sidequest y la carguen en la app.', tag: 'social', reward: 5 },
   { id: 'g15', text: 'Conseguí que el grupo te elija "MVP" (mejor jugador) de una partida.', tag: 'risk', reward: 5 },
+  { id: 'g16', text: 'Sobreviví como impostor/traidor hasta el final en un juego de roles ocultos y ganá.', tag: 'stealth', reward: 6 },
+  { id: 'g17', text: 'Armá una alianza de 3 personas que gane un juego de deducción entero.', tag: 'coop', reward: 6 },
 ];
 
 // ============================================================
-//  ✨ DORADAS A DISTANCIA
-//  Para agregar: id único rgNN, reward 5 o 6.
+//  ✨ DORADAS A DISTANCIA  (id rgNN, reward 5 o 6)
 // ============================================================
 export const REMOTE_GOLDEN_SIDEQUESTS = [
   { id: 'rg01', text: 'Lográ que todos activen la cámara al mismo tiempo.', tag: 'coop', reward: 6 },
@@ -232,7 +234,6 @@ export function goldenPoolFor(gameMode) {
 
 // ============================================================
 //  FUNCIONES DE REPARTO
-//  `basePool` decide de qué juego se reparte (presencial/remoto).
 // ============================================================
 export function drawSidequests(count, excludeIds = [], extraPool = [], basePool = SIDEQUESTS) {
   const combined = [...basePool, ...extraPool];
