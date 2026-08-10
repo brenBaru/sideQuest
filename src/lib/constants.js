@@ -8,7 +8,9 @@ export const ALLY_BONUS = 1;      // prestigio base que recibe el aliado cuando 
 
 export const ENCARGO_COST = 2;         // cuesta ENVIAR un encargo (por destinatario)
 export const ENCARGO_BROKER = 1;       // comisión que gana el emisor cuando su encargo se cumple
-export const ENCARGO_DECLINE_COMP = 1; // consuelo que recupera el emisor si le RECHAZAN el encargo
+// Si le RECHAZAN el encargo, el emisor recupera lo que invirtió (ENCARGO_COST)
+// + 1 extra de consuelo. Con ENCARGO_COST=2 -> recupera 3 ✨.
+export const ENCARGO_DECLINE_COMP = ENCARGO_COST + 1;
 export const MAX_ENCARGO_TARGETS = 6;  // a cuántas personas como máximo se le manda un encargo a la vez
 
 export const SWAP_COST = 1;       // cuesta CAMBIAR (rerollear) una sidequest
