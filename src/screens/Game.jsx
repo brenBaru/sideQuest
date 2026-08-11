@@ -1,10 +1,6 @@
 // ============================================================
 //  SIDEQUEST - Game (orquestador de la pantalla de juego)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Game.jsx
-// ------------------------------------------------------------
-//  Coordina hooks (datos + feedback) y delega el render a
-//  componentes de components/game/. Soporta modo a distancia
-//  (foto + galería) y encargos a uno o varios destinatarios.
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -16,11 +12,14 @@ import {
   rejectWitness,
   triggerRandomEvent,
   clearEvent,
+  setAutoEvents,
+  cycleEvents,
   sendEncargo,
   completeEncargo,
   declineEncargo,
   completeGolden,
   discardGolden,
+  submitTramaGuess,
   endGame,
   subscribeEvidence,
 } from '../lib/roomService.js';
@@ -41,6 +40,7 @@ import WitnessModal from '../components/game/WitnessModal.jsx';
 import SendEncargoModal from '../components/game/SendEncargoModal.jsx';
 import PhotoEvidenceModal from '../components/game/PhotoEvidenceModal.jsx';
 import EvidenceGallery from '../components/game/EvidenceGallery.jsx';
+import TramaGuess from '../components/game/TramaGuess.jsx';
 import Toast from '../components/game/Toast.jsx';
 
 export default function Game({ session, room }) {
@@ -49,11 +49,12 @@ export default function Game({ session, room }) {
   const { me, players, pendingForMe, pendingByMe, encargosForMe, encargosByMe } = useGameData(code, playerId);
   const { toast, floats, showToast, dismissToast, spawnFloat } = useToasts();
 
-  const [tab, setTab] = useState('quests');       // quests | ranking | gallery
+  const [tab, setTab] = useState('quests');       // quests | ranking | gallery | trama
   const [witnessPick, setWitnessPick] = useState(null);
   const [photoQuest, setPhotoQuest] = useState(null);
   const [encOpen, setEncOpen] = useState(false);
   const [evidence, setEvidence] = useState([]);
+  const [now, setNow] = useState(Date.now());     // reloj para el delay del testigo
 
   const bannerKey = `sq_trama_seen_${code}`;
   const [showTramaBanner, setShowTramaBanner] = useState(false);
@@ -62,6 +63,7 @@ export default function Game({ session, room }) {
   const photoMode = room?.validationMode === 'photo';
   const tramaOn = room?.tramaEnabled;
   const activeEvent = room?.activeEvent || null;
+  const autoEvents = room?.autoEvents;
   const swapFree = isFreeSwap(activeEvent);
 
   useEffect(() => {
@@ -80,6 +82,32 @@ export default function Game({ session, room }) {
 
   const shownPrestige = useCountUp(me?.prestige || 0);
 
+  // Testigo con delay: solo mostramos los avisos que ya "vencieron".
+  const visiblePending = useMemo(
+    () => pendingForMe.filter((p) => !p.visibleAt || now >= p.visibleAt),
+    [pendingForMe, now]
+  );
+  const hasDelayedPending = pendingForMe.some((p) => p.visibleAt && Date.now() < p.visibleAt);
+
+  const isHost = me?.isHost;
+
+  // Un solo "tick" que sirve para: revelar avisos demorados + mover el reloj.
+  useEffect(() => {
+    const hostCycling = isHost && autoEvents && room?.status === 'playing';
+    if (!hasDelayedPending && !hostCycling) return;
+    const t = setInterval(() => setNow(Date.now()), 3000);
+    return () => clearInterval(t);
+  }, [hasDelayedPending, isHost, autoEvents, room?.status]);
+
+  // Motor de eventos automáticos (lo maneja el host).
+  const cyclingRef = useRef(false);
+  useEffect(() => {
+    if (!(isHost && autoEvents && room?.status === 'playing')) return;
+    if (cyclingRef.current) return;
+    cyclingRef.current = true;
+    cycleEvents(code).finally(() => { cyclingRef.current = false; });
+  }, [now, isHost, autoEvents, room?.status, code]);
+
   useOnIncrease(me?.allyBonus || 0, (delta) => {
     showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
     spawnFloat(`+${delta}`, 'ally');
@@ -89,6 +117,12 @@ export default function Game({ session, room }) {
   useOnIncrease(encargosForMe.length, () => {
     const last = encargosForMe[encargosForMe.length - 1];
     showToast(`📜 ${last?.emisorName || 'Alguien'} te mandó un encargo · +${last?.reward || 2} ✨`, 6000);
+    vibrate([10, 40, 10]);
+  });
+
+  // Aviso cuando un testigo demorado por fin aparece.
+  useOnIncrease(visiblePending.length, () => {
+    showToast('👀 Te pidieron validar una sidequest como testigo.', 6000);
     vibrate([10, 40, 10]);
   });
 
@@ -145,6 +179,7 @@ export default function Game({ session, room }) {
   async function handlePickWitness(witness) {
     await requestWitness(code, { id: playerId, name }, witness, witnessPick);
     setWitnessPick(null);
+    showToast('👀 Enviado. El testigo recibirá el aviso en unos segundos.', 4000);
   }
 
   async function handleCompleteGolden() {
@@ -159,18 +194,22 @@ export default function Game({ session, room }) {
     await completeEncargo(code, enc);
   }
 
-  async function handleDeclineEncargo(enc) {
-    await declineEncargo(code, enc);
+  function handleDeclineEncargo(enc) {
+    return declineEncargo(code, enc);
   }
 
-  // Envío de encargo a UNO o VARIOS destinatarios.
   function handleSendEncargo(targets, text, reward) {
     return sendEncargo(code, { id: playerId, name, avatar: me.avatar }, targets, text, reward);
   }
 
+  async function handleTramaGuess(allyId, rivalId) {
+    await submitTramaGuess(code, playerId, allyId, rivalId);
+    showToast('🔒 Sospechas confirmadas. Se revelan al final. 👀', 4500);
+    vibrate(12);
+  }
+
   if (!me) return <div className="screen center"><p className="muted">Cargando…</p></div>;
 
-  const isHost = me.isHost;
   const rank = players.findIndex((p) => p.id === playerId) + 1;
   const canAffordEncargo = (me.prestige || 0) >= ENCARGO_COST;
   const toNextGolden = GOLDEN_THRESHOLD - ((me.completed || 0) % GOLDEN_THRESHOLD);
@@ -211,7 +250,7 @@ export default function Game({ session, room }) {
         />
       ))}
 
-      {pendingForMe.map((pend) => (
+      {visiblePending.map((pend) => (
         <WitnessAlert
           key={pend.id}
           pending={pend}
@@ -221,8 +260,11 @@ export default function Game({ session, room }) {
       ))}
 
       <nav className="tabs">
-        <button className={tab === 'quests' ? 'on' : ''} onClick={() => setTab('quests')}>Mis sidequests</button>
+        <button className={tab === 'quests' ? 'on' : ''} onClick={() => setTab('quests')}>Misiones</button>
         <button className={tab === 'ranking' ? 'on' : ''} onClick={() => setTab('ranking')}>Ranking</button>
+        {tramaOn && (
+          <button className={tab === 'trama' ? 'on' : ''} onClick={() => setTab('trama')}>🕵️ La Trama</button>
+        )}
         {photoMode && (
           <button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>📸 Galería</button>
         )}
@@ -283,6 +325,11 @@ export default function Game({ session, room }) {
       )}
 
       {tab === 'ranking' && <Ranking players={players} meId={playerId} />}
+
+      {tab === 'trama' && tramaOn && (
+        <TramaGuess code={code} me={me} others={others} onSubmit={handleTramaGuess} />
+      )}
+
       {tab === 'gallery' && photoMode && <EvidenceGallery items={evidence} />}
 
       {witnessPick && (
@@ -315,9 +362,14 @@ export default function Game({ session, room }) {
 
       {isHost && (
         <footer className="host-footer">
-          {!activeEvent && (
-            <button className="btn ghost" onClick={() => triggerRandomEvent(code)}>🌩️ Lanzar evento</button>
-          )}
+          <div className="row gap host-controls">
+            <button className="btn ghost small" onClick={() => setAutoEvents(code, !autoEvents)}>
+              ⏱️ Auto-eventos: {autoEvents ? 'ON' : 'OFF'}
+            </button>
+            {!activeEvent && (
+              <button className="btn ghost small" onClick={() => triggerRandomEvent(code)}>⚡ Evento ahora</button>
+            )}
+          </div>
           <button className="btn danger-ghost" onClick={() => endGame(code)}>🏁 Terminar la noche</button>
         </footer>
       )}

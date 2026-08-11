@@ -1,17 +1,6 @@
 // ============================================================
-//  SIDEQUEST - Results (reveal teatral de La Trama + álbum opcional)
+//  SIDEQUEST - Results (reveal teatral de La Trama + álbum + adivinanza)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Results.jsx
-// ------------------------------------------------------------
-//  Reveal por ACTOS (individual, con cartas que se dan vuelta):
-//   0) Intro dramática
-//   1) Tu aliado secreto (flip)
-//   2) A quién ayudaste (flip)
-//   3) Tu rival + veredicto (flip)
-//   4) Ranking + ganador + premios + ÁLBUM opcional (modo foto)
-//
-//  Álbum (modo foto): tocás a un jugador -> ves el LISTADO de sus
-//  sidequests cumplidas -> tocás una -> se muestra su evidencia.
-//  Las fotos se borran cuando el HOST toca "Volver al inicio".
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
 import { subscribePlayers, subscribeEvidence, purgeEvidence } from '../lib/roomService.js';
@@ -22,8 +11,8 @@ export default function Results({ session, room, onLeave }) {
   const [step, setStep] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [showTrama, setShowTrama] = useState(false);
-  const [profileId, setProfileId] = useState(null);   // jugador cuyo álbum estoy viendo
-  const [selectedEv, setSelectedEv] = useState(null);  // evidencia seleccionada dentro del álbum
+  const [profileId, setProfileId] = useState(null);
+  const [selectedEv, setSelectedEv] = useState(null);
 
   const photoMode = room?.validationMode === 'photo';
 
@@ -41,9 +30,7 @@ export default function Results({ session, room, onLeave }) {
 
   const evidenceByPlayer = useMemo(() => {
     const m = {};
-    evidence.forEach((ev) => {
-      (m[ev.playerId] = m[ev.playerId] || []).push(ev);
-    });
+    evidence.forEach((ev) => { (m[ev.playerId] = m[ev.playerId] || []).push(ev); });
     return m;
   }, [evidence]);
 
@@ -75,7 +62,6 @@ export default function Results({ session, room, onLeave }) {
   useEffect(() => { setStep(startStep); }, [startStep]);
 
   function next() { setFlipped(false); setStep((s) => s + 1); }
-
   function openProfile(id) { setProfileId(id); setSelectedEv(null); }
   function closeProfile() { setProfileId(null); setSelectedEv(null); }
 
@@ -137,6 +123,9 @@ export default function Results({ session, room, onLeave }) {
                 <p className="muted small">
                   Te dio <strong className="ember">+{me?.allyBonus || 0} ✨</strong> a lo largo de la noche. 💜
                 </p>
+                {me?.guessLocked && (
+                  <p className="guess-verdict">{me.guessAllyCorrect ? '🎯 ¡Lo adivinaste!' : '❌ No lo adivinaste'}</p>
+                )}
               </FlipCard>
               {flipped && <button className="btn primary big" onClick={next}>Siguiente →</button>}
             </div>
@@ -171,6 +160,9 @@ export default function Results({ session, room, onLeave }) {
                     ? `🤝 Empate: ${me.prestige} vs ${myRival.prestige} ✨`
                     : `😅 Te ganó por ${(myRival.prestige || 0) - (me.prestige || 0)} ✨. ¡Revancha!`}
                 </p>
+                {me?.guessLocked && (
+                  <p className="guess-verdict">{me.guessRivalCorrect ? '🎯 ¡Lo adivinaste!' : '❌ No lo adivinaste'}</p>
+                )}
               </FlipCard>
               {flipped && <button className="btn primary big" onClick={next}>Ver resultados 🏁</button>}
             </div>
@@ -215,6 +207,18 @@ export default function Results({ session, room, onLeave }) {
           ))}
         </div>
 
+        {/* 🎯 Tu adivinanza de La Trama */}
+        {tramaOn && me?.guessLocked && (
+          <div className="card guess-card">
+            <h3 className="section-title" style={{ marginBottom: 6 }}>🎯 Tus sospechas</h3>
+            <p>🤝 Aliado: {me.guessAllyCorrect ? '✅ acertaste' : '❌ fallaste'}</p>
+            <p>⚔️ Rival: {me.guessRivalCorrect ? '✅ acertaste' : '❌ fallaste'}</p>
+            <p className="verdict">
+              {me.guessBonus > 0 ? `+${me.guessBonus} ✨ de bonus por adivinar` : 'Sin bonus esta vez'}
+            </p>
+          </div>
+        )}
+
         {/* Trama completa (opcional) */}
         {tramaOn && (
           <>
@@ -239,7 +243,7 @@ export default function Results({ session, room, onLeave }) {
           </>
         )}
 
-        {/* 📸 ÁLBUM OPCIONAL — la "noche" de cada jugador (solo modo foto) */}
+        {/* 📸 Álbum opcional (solo modo foto) */}
         {photoMode && evidence.length > 0 && (
           <>
             <h3 className="section-title">📸 La noche de cada jugador</h3>
@@ -288,7 +292,6 @@ export default function Results({ session, room, onLeave }) {
           <div className="card modal profile-modal" onClick={(e) => e.stopPropagation()}>
             <h3>{profilePlayer.avatar} La noche de {profilePlayer.name}</h3>
 
-            {/* Vista 1: listado de sidequests cumplidas con foto */}
             {!selectedEv && (
               profileItems.length === 0 ? (
                 <p className="muted center-text">No subió evidencias esta noche.</p>
@@ -308,7 +311,6 @@ export default function Results({ session, room, onLeave }) {
               )
             )}
 
-            {/* Vista 2: evidencia del reto elegido */}
             {selectedEv && (
               <div className="evidence-detail">
                 <p className="qe-detail-text">📸 {selectedEv.questText || 'Sidequest'}</p>

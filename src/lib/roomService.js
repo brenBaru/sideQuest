@@ -40,6 +40,11 @@ import {
   ENCARGO_DECLINE_COMP,
   SWAP_COST,
   GOLDEN_THRESHOLD,
+  WITNESS_DELAY_MS,
+  EVENT_DURATION_MS,
+  EVENT_GAP_MS,
+  GUESS_ALLY_BONUS,
+  GUESS_RIVAL_BONUS,
 } from './constants.js';
 
 // -------------------- Referencias --------------------
@@ -68,6 +73,8 @@ export async function createRoom({ hostName, hostAvatar, validationMode, gameMod
     customQuests: [],
     activeEvent: null,
     usedEvents: [],
+    autoEvents: true,   // eventos automáticos por defecto
+    nextEventAt: null,  // marca de tiempo (ms) del próximo evento
   });
 
   const { playerId } = await joinRoom({ code, name: hostName, avatar: hostAvatar, isHost: true });
@@ -100,6 +107,13 @@ export async function joinRoom({ code, name, avatar, isHost = false }) {
     goldenQuest: null,
     goldensDone: 0,
     goldenDoneIds: [],
+    // Quest extra "adivina La Trama"
+    guessAllyId: null,
+    guessRivalId: null,
+    guessLocked: false,
+    guessBonus: 0,
+    guessAllyCorrect: false,
+    guessRivalCorrect: false,
     joinedAt: serverTimestamp(),
   });
 
@@ -133,25 +147,71 @@ export async function removeCustomQuest(code, quest) {
 }
 
 // ==================== EVENTOS GLOBALES ====================
+function buildActiveEvent(event, now = Date.now()) {
+  return {
+    id: event.id, emoji: event.emoji, title: event.title,
+    text: event.text, effect: event.effect,
+    startedAt: now, endsAt: now + EVENT_DURATION_MS,
+  };
+}
+
+// Lanza un evento al instante (manual). Reinicia el reloj de duración.
 export async function triggerRandomEvent(code) {
   const room = await getRoomOnce(code);
   const used = room?.usedEvents || [];
   const event = drawEvent(used);
-  const active = {
-    id: event.id, emoji: event.emoji, title: event.title,
-    text: event.text, effect: event.effect, startedAt: Date.now(),
-  };
-  await updateDoc(roomRef(code), { activeEvent: active, usedEvents: arrayUnion(event.id) });
+  const active = buildActiveEvent(event);
+  await updateDoc(roomRef(code), {
+    activeEvent: active,
+    usedEvents: arrayUnion(event.id),
+    nextEventAt: null,
+  });
   return active;
 }
 
+// Termina el evento activo. Si el modo automático está on, programa el próximo.
 export async function clearEvent(code) {
-  await updateDoc(roomRef(code), { activeEvent: null });
+  const room = await getRoomOnce(code);
+  const patch = { activeEvent: null };
+  if (room?.autoEvents) patch.nextEventAt = Date.now() + EVENT_GAP_MS;
+  await updateDoc(roomRef(code), patch);
+}
+
+// Prende/apaga el modo automático.
+export async function setAutoEvents(code, value) {
+  const room = await getRoomOnce(code);
+  const patch = { autoEvents: !!value };
+  if (value && !room?.activeEvent) patch.nextEventAt = Date.now() + EVENT_GAP_MS;
+  if (!value) patch.nextEventAt = null;
+  await updateDoc(roomRef(code), patch);
+}
+
+// Motor del ciclo automático. Lo llama el HOST periódicamente.
+// - Si hay evento vencido -> lo corta y agenda el próximo.
+// - Si no hay evento y llegó la hora -> lanza el próximo.
+export async function cycleEvents(code) {
+  const room = await getRoomOnce(code);
+  if (!room || room.status !== 'playing' || !room.autoEvents) return;
+  const now = Date.now();
+  const ev = room.activeEvent;
+
+  if (ev && ev.endsAt && now >= ev.endsAt) {
+    await updateDoc(roomRef(code), { activeEvent: null, nextEventAt: now + EVENT_GAP_MS });
+    return;
+  }
+  if (!ev && room.nextEventAt && now >= room.nextEventAt) {
+    const used = room.usedEvents || [];
+    const event = drawEvent(used);
+    const active = buildActiveEvent(event, now);
+    await updateDoc(roomRef(code), {
+      activeEvent: active,
+      usedEvents: arrayUnion(event.id),
+      nextEventAt: null,
+    });
+  }
 }
 
 // ==================== ENCARGOS (sidequests dirigidas) ====================
-// Envía un encargo a UNO o VARIOS destinatarios. Cuesta ENCARGO_COST por
-// destinatario. Crea un documento por cada target.
 export async function sendEncargo(code, emisor, targets, text, reward) {
   const list = (Array.isArray(targets) ? targets : [targets]).filter(Boolean);
   const clean = (text || '').trim();
@@ -183,7 +243,6 @@ export async function sendEncargo(code, emisor, targets, text, reward) {
   return created.map((c) => c.id);
 }
 
-// El destinatario CUMPLE: gana la recompensa; el emisor gana su comisión.
 export async function completeEncargo(code, encargo) {
   await runTransaction(db, async (tx) => {
     const tRef = playerRef(code, encargo.targetId);
@@ -205,8 +264,7 @@ export async function completeEncargo(code, encargo) {
   await deleteDoc(doc(db, 'rooms', code, 'encargos', encargo.id));
 }
 
-// El destinatario RECHAZA: el emisor recupera un consuelo (ENCARGO_DECLINE_COMP).
-// La compensación viene "del sistema": nadie queda en negativo (sin eliminación).
+// Rechazar: el emisor recupera lo invertido + 1 (ENCARGO_DECLINE_COMP).
 export async function declineEncargo(code, encargo) {
   await runTransaction(db, async (tx) => {
     if (encargo.emisorId) {
@@ -245,6 +303,37 @@ export async function purgeEvidence(code) {
   }
 }
 
+// ==================== QUEST EXTRA: adivinar La Trama ====================
+// Guarda y BLOQUEA la sospecha del jugador (aliado + rival).
+export async function submitTramaGuess(code, playerId, allyGuessId, rivalGuessId) {
+  await updateDoc(playerRef(code, playerId), {
+    guessAllyId: allyGuessId || null,
+    guessRivalId: rivalGuessId || null,
+    guessLocked: true,
+  });
+}
+
+// Aplica los bonus de adivinanza a TODOS (se llama al terminar la noche,
+// antes de setear 'ended', para que el ranking final ya los incluya).
+async function applyGuessBonuses(code) {
+  try {
+    const players = await getPlayersOnce(code);
+    await Promise.all(players.map((p) => {
+      const allyOk = !!(p.guessLocked && p.guessAllyId && p.guessAllyId === p.allyId);
+      const rivalOk = !!(p.guessLocked && p.guessRivalId && p.guessRivalId === p.rivalId);
+      const bonus = (allyOk ? GUESS_ALLY_BONUS : 0) + (rivalOk ? GUESS_RIVAL_BONUS : 0);
+      return updateDoc(playerRef(code, p.id), {
+        guessAllyCorrect: allyOk,
+        guessRivalCorrect: rivalOk,
+        guessBonus: bonus,
+        prestige: (p.prestige || 0) + bonus,
+      });
+    }));
+  } catch (err) {
+    console.warn('applyGuessBonuses falló (no crítico):', err);
+  }
+}
+
 // -------------------- Iniciar la partida + armar La Trama --------------------
 export async function startGame(code) {
   const room = await getRoomOnce(code);
@@ -269,6 +358,13 @@ export async function startGame(code) {
         goldenQuest: null,
         goldensDone: 0,
         goldenDoneIds: [],
+        // reset de la adivinanza
+        guessAllyId: null,
+        guessRivalId: null,
+        guessLocked: false,
+        guessBonus: 0,
+        guessAllyCorrect: false,
+        guessRivalCorrect: false,
       });
     })
   );
@@ -278,6 +374,7 @@ export async function startGame(code) {
     startedAt: serverTimestamp(),
     tramaEnabled: n >= 3,
     activeEvent: null,
+    nextEventAt: room?.autoEvents ? Date.now() + EVENT_GAP_MS : null,
   });
 }
 
@@ -401,12 +498,14 @@ export async function swapSidequest(code, playerId, questId) {
   });
 }
 
-// -------------------- Validación por TESTIGO --------------------
+// -------------------- Validación por TESTIGO (con delay) --------------------
 export async function requestWitness(code, requester, witness, quest) {
   await addDoc(pendingCol(code), {
     requesterId: requester.id, requesterName: requester.name,
     witnessId: witness.id, witnessName: witness.name,
     questId: quest.id, questText: quest.text, reward: quest.reward || 1,
+    // El aviso recién será visible para el testigo a partir de visibleAt.
+    visibleAt: Date.now() + WITNESS_DELAY_MS,
     createdAt: serverTimestamp(),
   });
 }
@@ -421,9 +520,10 @@ export async function rejectWitness(code, pendingId) {
 }
 
 // -------------------- Terminar la noche --------------------
-// La evidencia por foto NO se borra acá: sobrevive para el "álbum" opcional
-// del reveal final. Se limpia con purgeEvidence() cuando el host cierra.
+// Aplica los bonus de adivinanza ANTES de cerrar (para que el ranking los
+// incluya). La evidencia por foto NO se borra acá (queda para el álbum).
 export async function endGame(code) {
+  await applyGuessBonuses(code);
   await updateDoc(roomRef(code), { status: 'ended', endedAt: serverTimestamp() });
 }
 
