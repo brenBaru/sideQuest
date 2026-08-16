@@ -1,6 +1,9 @@
 // ============================================================
 //  SIDEQUEST - Lobby (sala de espera + carga de misiones custom)
 //  UBICACIÓN EN EL PROYECTO:  src/screens/Lobby.jsx
+// ------------------------------------------------------------
+//  Al agregar una misión podés elegir si es NORMAL o DORADA ✨.
+//  Las doradas cargadas se suman al pool de doradas de la sala.
 // ============================================================
 import { useEffect, useState } from 'react';
 import {
@@ -12,7 +15,6 @@ import {
 import { TAGS } from '../data/sidequests.js';
 import HowToPlay from '../components/HowToPlay.jsx';
 
-// Etiqueta legible del modo de validación (incluye 'photo').
 function validationLabel(mode) {
   if (mode === 'witness') return '👀 Validación por testigo';
   if (mode === 'photo') return '📸 Validación por foto';
@@ -27,6 +29,7 @@ export default function Lobby({ session, room, onLeave }) {
   // Formulario de misión personalizada.
   const [text, setText] = useState('');
   const [tag, setTag] = useState('social');
+  const [kind, setKind] = useState('normal');   // 'normal' | 'golden'
   const [reward, setReward] = useState(2);
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState('');
@@ -37,7 +40,17 @@ export default function Lobby({ session, room, onLeave }) {
   const isHost = me?.isHost;
   const canStart = players.length >= 3;
   const customQuests = room?.customQuests || [];
+  const customGoldens = room?.customGoldens || [];
   const isRemote = room?.gameMode === 'remote';
+
+  const isGolden = kind === 'golden';
+  const rewardOptions = isGolden ? [5, 6] : [1, 2, 3, 4];
+
+  // Al cambiar el tipo, ajustamos la recompensa por defecto.
+  function pickKind(k) {
+    setKind(k);
+    setReward(k === 'golden' ? 6 : 2);
+  }
 
   async function handleStart() {
     setBusy(true);
@@ -49,10 +62,9 @@ export default function Lobby({ session, room, onLeave }) {
     setAdding(true);
     setError('');
     try {
-      await addCustomQuest(session.code, { text, tag, reward, authorName: session.name });
+      await addCustomQuest(session.code, { text, tag, reward, authorName: session.name, kind });
       setText('');
-      setReward(2);
-      setTag('social');
+      setReward(isGolden ? 6 : 2);
     } catch (e) {
       setError(e.message || 'No se pudo agregar.');
     } finally {
@@ -106,13 +118,33 @@ export default function Lobby({ session, room, onLeave }) {
           </p>
         </div>
 
+        {/* Tipo: normal o dorada */}
+        <div className="field">
+          <span>Tipo de misión</span>
+          <div className="toggle">
+            <button className={!isGolden ? 'on' : ''} onClick={() => pickKind('normal')}>
+              Normal
+            </button>
+            <button className={isGolden ? 'on' : ''} onClick={() => pickKind('golden')}>
+              ✨ Dorada
+            </button>
+          </div>
+          <p className="muted small">
+            {isGolden
+              ? 'Épica: se desbloquea al encadenar misiones. Vale 5–6 ✨.'
+              : 'Se reparte como una de las 3 misiones activas.'}
+          </p>
+        </div>
+
         <label className="field">
           <span>Misión</span>
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Ej: Conseguí que alguien te cuente un secreto tonto"
-            maxLength={120}
+            placeholder={isGolden
+              ? 'Ej: Lográ que todo el grupo se saque una foto sin proponerlo'
+              : 'Ej: Conseguí que alguien te cuente un secreto tonto'}
+            maxLength={140}
           />
         </label>
 
@@ -126,7 +158,7 @@ export default function Lobby({ session, room, onLeave }) {
           <label className="field" style={{ width: 110 }}>
             <span>Prestigio</span>
             <select className="select" value={reward} onChange={(e) => setReward(Number(e.target.value))}>
-              {[1, 2, 3, 4].map((n) => <option key={n} value={n}>+{n} ✨</option>)}
+              {rewardOptions.map((n) => <option key={n} value={n}>+{n} ✨</option>)}
             </select>
           </label>
         </div>
@@ -134,22 +166,38 @@ export default function Lobby({ session, room, onLeave }) {
         {error && <p className="error">{error}</p>}
 
         <button className="btn primary" onClick={handleAdd} disabled={adding}>
-          {adding ? 'Agregando…' : '➕ Agregar misión'}
+          {adding ? 'Agregando…' : (isGolden ? '➕ Agregar dorada ✨' : '➕ Agregar misión')}
         </button>
 
+        {/* Lista de normales */}
         {customQuests.length > 0 && (
           <div className="custom-list">
             <p className="muted small">
-              {customQuests.length} misión{customQuests.length === 1 ? '' : 'es'} de la sala:
+              {customQuests.length} misión{customQuests.length === 1 ? '' : 'es'} normal{customQuests.length === 1 ? '' : 'es'} de la sala:
             </p>
             {customQuests.map((q) => (
               <div className="custom-item" key={q.id}>
                 <span className={`tag tag-${q.tag}`}>{q.tag}</span>
                 <span className="custom-text">{q.text}</span>
                 <span className="reward">+{q.reward} ✨</span>
-                <button className="btn link small" title="Quitar" onClick={() => removeCustomQuest(session.code, q)}>
-                  ✕
-                </button>
+                <button className="btn link small" title="Quitar" onClick={() => removeCustomQuest(session.code, q)}>✕</button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Lista de doradas */}
+        {customGoldens.length > 0 && (
+          <div className="custom-list">
+            <p className="muted small">
+              {customGoldens.length} dorada{customGoldens.length === 1 ? '' : 's'} ✨ de la sala:
+            </p>
+            {customGoldens.map((q) => (
+              <div className="custom-item" key={q.id}>
+                <span className="tag tag-golden">✨ dorada</span>
+                <span className="custom-text">{q.text}</span>
+                <span className="reward gold-reward">+{q.reward} ✨</span>
+                <button className="btn link small" title="Quitar" onClick={() => removeCustomQuest(session.code, q)}>✕</button>
               </div>
             ))}
           </div>
