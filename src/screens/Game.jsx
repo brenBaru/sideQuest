@@ -4,24 +4,12 @@
 // ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  completeSidequest,
-  completeSidequestWithPhoto,
-  swapSidequest,
-  requestWitness,
-  confirmWitness,
-  rejectWitness,
-  triggerRandomEvent,
-  clearEvent,
-  setAutoEvents,
-  cycleEvents,
-  sendEncargo,
-  completeEncargo,
-  declineEncargo,
-  completeGolden,
-  discardGolden,
-  submitTramaGuess,
-  endGame,
-  subscribeEvidence,
+  completeSidequest, completeSidequestWithPhoto, swapSidequest,
+  requestWitness, confirmWitness, rejectWitness,
+  triggerRandomEvent, clearEvent, setAutoEvents, cycleEvents,
+  sendEncargo, completeEncargo, declineEncargo,
+  completeGolden, discardGolden, submitTramaGuess, kickPlayer,
+  endGame, subscribeEvidence,
 } from '../lib/roomService.js';
 import { ENCARGO_COST, SWAP_COST, GOLDEN_THRESHOLD } from '../lib/constants.js';
 import { rewardWithEvent, isFreeSwap } from '../data/sidequests.js';
@@ -49,12 +37,12 @@ export default function Game({ session, room }) {
   const { me, players, pendingForMe, pendingByMe, encargosForMe, encargosByMe } = useGameData(code, playerId);
   const { toast, floats, showToast, dismissToast, spawnFloat } = useToasts();
 
-  const [tab, setTab] = useState('quests');       // quests | ranking | gallery | trama
+  const [tab, setTab] = useState('quests');
   const [witnessPick, setWitnessPick] = useState(null);
   const [photoQuest, setPhotoQuest] = useState(null);
   const [encOpen, setEncOpen] = useState(false);
   const [evidence, setEvidence] = useState([]);
-  const [now, setNow] = useState(Date.now());     // reloj para el delay del testigo
+  const [now, setNow] = useState(Date.now());
 
   const bannerKey = `sq_trama_seen_${code}`;
   const [showTramaBanner, setShowTramaBanner] = useState(false);
@@ -88,18 +76,18 @@ export default function Game({ session, room }) {
     [pendingForMe, now]
   );
   const hasDelayedPending = pendingForMe.some((p) => p.visibleAt && Date.now() < p.visibleAt);
-
   const isHost = me?.isHost;
 
-  // Un solo "tick" que sirve para: revelar avisos demorados + mover el reloj.
+  // Tick: revela avisos demorados, auto-aprueba testigos vencidos y mueve el reloj.
   useEffect(() => {
     const hostCycling = isHost && autoEvents && room?.status === 'playing';
-    if (!hasDelayedPending && !hostCycling) return;
+    const needTick = hasDelayedPending || hostCycling || pendingByMe.length > 0;
+    if (!needTick) return;
     const t = setInterval(() => setNow(Date.now()), 3000);
     return () => clearInterval(t);
-  }, [hasDelayedPending, isHost, autoEvents, room?.status]);
+  }, [hasDelayedPending, isHost, autoEvents, room?.status, pendingByMe.length]);
 
-  // Motor de eventos automáticos (lo maneja el host).
+  // Motor de eventos automáticos (host).
   const cyclingRef = useRef(false);
   useEffect(() => {
     if (!(isHost && autoEvents && room?.status === 'playing')) return;
@@ -108,9 +96,25 @@ export default function Game({ session, room }) {
     cycleEvents(code).finally(() => { cyclingRef.current = false; });
   }, [now, isHost, autoEvents, room?.status, code]);
 
-  useOnIncrease(me?.allyBonus || 0, (delta) => {
-    showToast(`🤝 Tu aliado secreto te sumó +${delta} ✨ · ¿Quién habrá sido? 🕵️`);
-    spawnFloat(`+${delta}`, 'ally');
+  // ⏳ Auto-aprobar mis testigos que nadie validó a tiempo.
+  const autoApprovedRef = useRef(new Set());
+  useEffect(() => {
+    pendingByMe.forEach((p) => {
+      if (p.autoApproveAt && now >= p.autoApproveAt && !autoApprovedRef.current.has(p.id)) {
+        autoApprovedRef.current.add(p.id);
+        confirmWitness(code, p).catch(() => {});
+        spawnFloat(`+${p.reward || 1}`, 'gain');
+        showToast('⏳ Nadie validó a tiempo: se aprobó automáticamente. ✅', 5000);
+        vibrate(15);
+      }
+    });
+  }, [now, pendingByMe, code]);
+
+  // 🤝 Aliado sumó: mostramos SOLO los puntos de ese aporte (no el acumulado).
+  useOnIncrease(me?.allyEventSeq || 0, () => {
+    const g = me?.allyLastGain || 1;
+    showToast(`🤝 Tu aliado secreto cumplió una sidequest: +${g} ✨ · ¿Quién será? 🕵️`);
+    spawnFloat(`+${g}`, 'ally');
     vibrate(10);
   });
 
@@ -120,7 +124,7 @@ export default function Game({ session, room }) {
     vibrate([10, 40, 10]);
   });
 
-  // Aviso cuando un testigo demorado por fin aparece.
+  // Aviso cuando aparece un testigo demorado.
   useOnIncrease(visiblePending.length, () => {
     showToast('👀 Te pidieron validar una sidequest como testigo.', 6000);
     vibrate([10, 40, 10]);
@@ -153,59 +157,53 @@ export default function Game({ session, room }) {
 
   // -------- Handlers --------
   async function handleComplete(quest) {
-    if (photoMode) {
-      setPhotoQuest(quest);
-    } else if (witnessMode) {
-      setWitnessPick(quest);
-    } else {
+    if (photoMode) setPhotoQuest(quest);
+    else if (witnessMode) setWitnessPick(quest);
+    else {
       spawnFloat(`+${rewardWithEvent(quest, activeEvent)}`, 'gain');
       vibrate(15);
       await completeSidequest(code, playerId, quest.id);
     }
   }
-
   async function handleSubmitPhoto(dataUrl) {
     spawnFloat(`+${rewardWithEvent(photoQuest, activeEvent)}`, 'gain');
     vibrate(15);
     await completeSidequestWithPhoto(code, playerId, name, photoQuest, dataUrl);
   }
-
   async function handleSwap(questId) {
     const ok = await swapSidequest(code, playerId, questId);
     if (!ok) showToast(`🔄 Cambiar cuesta ${SWAP_COST} ✨ y no te alcanza.`, 3500);
     else vibrate(8);
   }
-
   async function handlePickWitness(witness) {
     await requestWitness(code, { id: playerId, name }, witness, witnessPick);
     setWitnessPick(null);
     showToast('👀 Enviado. El testigo recibirá el aviso en unos segundos.', 4000);
   }
-
   async function handleCompleteGolden() {
     spawnFloat(`+${me.goldenQuest.reward}`, 'gold');
     vibrate([15, 40, 15]);
     await completeGolden(code, playerId);
   }
-
   async function handleCompleteEncargo(enc) {
     spawnFloat(`+${enc.reward}`, 'gain');
     vibrate(15);
     await completeEncargo(code, enc);
   }
-
-  function handleDeclineEncargo(enc) {
-    return declineEncargo(code, enc);
-  }
-
+  function handleDeclineEncargo(enc) { return declineEncargo(code, enc); }
   function handleSendEncargo(targets, text, reward) {
     return sendEncargo(code, { id: playerId, name, avatar: me.avatar }, targets, text, reward);
   }
-
   async function handleTramaGuess(allyId, rivalId) {
     await submitTramaGuess(code, playerId, allyId, rivalId);
     showToast('🔒 Sospechas confirmadas. Se revelan al final. 👀', 4500);
     vibrate(12);
+  }
+  async function handleKick(p) {
+    const ok = window.confirm(`¿Sacar a ${p.name} de la partida? Se reasignan aliado/rival de los afectados.`);
+    if (!ok) return;
+    await kickPlayer(code, p.id);
+    showToast(`👋 ${p.name} salió de la partida. Vínculos reasignados.`, 4000);
   }
 
   if (!me) return <div className="screen center"><p className="muted">Cargando…</p></div>;
@@ -231,9 +229,7 @@ export default function Game({ session, room }) {
           <span className="muted small">Prestigio</span>
           <strong>{shownPrestige} ✨</strong>
           <div className="float-layer">
-            {floats.map((f) => (
-              <span key={f.id} className={`float-num float-${f.kind}`}>{f.text} ✨</span>
-            ))}
+            {floats.map((f) => (<span key={f.id} className={`float-num float-${f.kind}`}>{f.text} ✨</span>))}
           </div>
         </div>
       </header>
@@ -242,71 +238,41 @@ export default function Game({ session, room }) {
       {showTramaBanner && <TramaBanner onDismiss={dismissBanner} />}
 
       {encargosForMe.map((enc) => (
-        <EncargoCard
-          key={enc.id}
-          encargo={enc}
-          onComplete={handleCompleteEncargo}
-          onDecline={handleDeclineEncargo}
-        />
+        <EncargoCard key={enc.id} encargo={enc} onComplete={handleCompleteEncargo} onDecline={handleDeclineEncargo} />
       ))}
 
       {visiblePending.map((pend) => (
-        <WitnessAlert
-          key={pend.id}
-          pending={pend}
-          onConfirm={(p) => confirmWitness(code, p)}
-          onReject={(id) => rejectWitness(code, id)}
-        />
+        <WitnessAlert key={pend.id} pending={pend}
+          onConfirm={(p) => confirmWitness(code, p)} onReject={(id) => rejectWitness(code, id)} />
       ))}
 
       <nav className="tabs">
         <button className={tab === 'quests' ? 'on' : ''} onClick={() => setTab('quests')}>Misiones</button>
         <button className={tab === 'ranking' ? 'on' : ''} onClick={() => setTab('ranking')}>Ranking</button>
-        {tramaOn && (
-          <button className={tab === 'trama' ? 'on' : ''} onClick={() => setTab('trama')}>🕵️ La Trama</button>
-        )}
-        {photoMode && (
-          <button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>📸 Galería</button>
-        )}
+        {tramaOn && <button className={tab === 'trama' ? 'on' : ''} onClick={() => setTab('trama')}>🕵️ La Trama</button>}
+        {photoMode && <button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>📸 Galería</button>}
       </nav>
 
       {tab === 'quests' && (
         <div className="quest-list">
           {me.goldenQuest && (
-            <GoldenCard
-              golden={me.goldenQuest}
-              onComplete={handleCompleteGolden}
-              onDiscard={() => discardGolden(code, playerId)}
-            />
+            <GoldenCard golden={me.goldenQuest} onComplete={handleCompleteGolden}
+              onDiscard={() => discardGolden(code, playerId)} />
           )}
 
           {(me.sidequests || []).map((q, idx) => (
-            <QuestCard
-              key={q.id}
-              quest={q}
-              index={idx}
-              activeEvent={activeEvent}
-              waiting={pendingQuestIds.includes(q.id)}
-              completeLabel={completeLabel}
-              swapLabel={swapLabel}
-              swapTitle={swapTitle}
-              onComplete={handleComplete}
-              onSwap={handleSwap}
-            />
+            <QuestCard key={q.id} quest={q} index={idx} activeEvent={activeEvent}
+              waiting={pendingQuestIds.includes(q.id)} completeLabel={completeLabel}
+              swapLabel={swapLabel} swapTitle={swapTitle}
+              onComplete={handleComplete} onSwap={handleSwap} />
           ))}
 
           {!me.goldenQuest && (
-            <p className="golden-hint">
-              ✨ Faltan {toNextGolden} misión{toNextGolden === 1 ? '' : 'es'} para desbloquear una Dorada
-            </p>
+            <p className="golden-hint">✨ Faltan {toNextGolden} misión{toNextGolden === 1 ? '' : 'es'} para desbloquear una Dorada</p>
           )}
 
-          <button
-            className="btn ghost send-encargo"
-            onClick={() => setEncOpen(true)}
-            disabled={!canAffordEncargo}
-            title={canAffordEncargo ? '' : `Necesitás ${ENCARGO_COST} ✨`}
-          >
+          <button className="btn ghost send-encargo" onClick={() => setEncOpen(true)}
+            disabled={!canAffordEncargo} title={canAffordEncargo ? '' : `Necesitás ${ENCARGO_COST} ✨`}>
             📜 Enviar un encargo {canAffordEncargo ? `(${ENCARGO_COST} ✨ c/u)` : `(te faltan ✨)`}
           </button>
 
@@ -324,38 +290,24 @@ export default function Game({ session, room }) {
         </div>
       )}
 
-      {tab === 'ranking' && <Ranking players={players} meId={playerId} />}
+      {tab === 'ranking' && (
+        <Ranking players={players} meId={playerId} isHost={isHost} onKick={handleKick} />
+      )}
 
       {tab === 'trama' && tramaOn && (
-        <TramaGuess code={code} me={me} others={others} onSubmit={handleTramaGuess} />
+        <TramaGuess code={code} me={me} others={others} question={room?.tramaQuestion} onSubmit={handleTramaGuess} />
       )}
 
       {tab === 'gallery' && photoMode && <EvidenceGallery items={evidence} />}
 
       {witnessPick && (
-        <WitnessModal
-          quest={witnessPick}
-          others={others}
-          onPick={handlePickWitness}
-          onClose={() => setWitnessPick(null)}
-        />
+        <WitnessModal quest={witnessPick} others={others} onPick={handlePickWitness} onClose={() => setWitnessPick(null)} />
       )}
-
       {photoQuest && (
-        <PhotoEvidenceModal
-          quest={photoQuest}
-          onSubmit={handleSubmitPhoto}
-          onClose={() => setPhotoQuest(null)}
-        />
+        <PhotoEvidenceModal quest={photoQuest} onSubmit={handleSubmitPhoto} onClose={() => setPhotoQuest(null)} />
       )}
-
       {encOpen && (
-        <SendEncargoModal
-          others={others}
-          budget={me.prestige || 0}
-          onSend={handleSendEncargo}
-          onClose={() => setEncOpen(false)}
-        />
+        <SendEncargoModal others={others} budget={me.prestige || 0} onSend={handleSendEncargo} onClose={() => setEncOpen(false)} />
       )}
 
       {toast && <Toast text={toast.text} onClick={dismissToast} />}

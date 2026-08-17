@@ -1,16 +1,11 @@
 // ============================================================
-//  SIDEQUEST - TramaGuess (bloc de notas + adivinar aliado/rival)
+//  SIDEQUEST - TramaGuess (bloc de notas + pista + adivinar aliado/rival)
 //  UBICACIÓN EN EL PROYECTO:  src/components/game/TramaGuess.jsx
-// ------------------------------------------------------------
-//  Pestaña "🕵️ La Trama". Tenés un bloc para anotar sospechas
-//  (se guarda en tu celu) y un formulario para elegir quién creés
-//  que es tu ALIADO y tu RIVAL. Al confirmar, queda bloqueado y el
-//  resultado (y los puntos extra) se revelan al final de la noche.
 // ============================================================
 import { useEffect, useState } from 'react';
 import { GUESS_ALLY_BONUS, GUESS_RIVAL_BONUS } from '../../lib/constants.js';
 
-export default function TramaGuess({ code, me, others, onSubmit }) {
+export default function TramaGuess({ code, me, others, question, onSubmit }) {
   const notesKey = `sq_notes_${code}_${me.id}`;
   const [notes, setNotes] = useState(() => {
     try { return localStorage.getItem(notesKey) || ''; } catch { return ''; }
@@ -43,13 +38,26 @@ export default function TramaGuess({ code, me, others, onSubmit }) {
 
   return (
     <div className="trama-tab">
+      {/* Pista del rival */}
+      {me.rivalClue ? (
+        <div className="card clue-card">
+          <p className="clue-line">🔍 <strong>Pista sobre tu rival</strong></p>
+          {question ? <p className="muted small">{question}</p> : null}
+          <p className="clue-answer">“{me.rivalClue}”</p>
+        </div>
+      ) : (
+        <div className="card">
+          <p className="muted small">
+            🔍 No hay pista del rival esta noche (el anfitrión no configuró una pregunta).
+          </p>
+        </div>
+      )}
+
       {/* Bloc de notas */}
       <div className="card stack">
         <div>
           <h3 style={{ marginBottom: 4 }}>🕵️ Tus sospechas</h3>
-          <p className="muted small">
-            Anotá pistas: quién te habla mucho, quién parece ayudarte… Solo lo ves vos.
-          </p>
+          <p className="muted small">Anotá pistas: quién te habla mucho, quién parece ayudarte… Solo lo ves vos.</p>
         </div>
         <textarea
           className="notes"
@@ -83,24 +91,17 @@ export default function TramaGuess({ code, me, others, onSubmit }) {
               <span>🤝 Creo que mi aliado es…</span>
               <select className="select" value={ally} onChange={(e) => setAlly(e.target.value)}>
                 <option value="">Elegí…</option>
-                {others.map((p) => (
-                  <option key={p.id} value={p.id}>{p.avatar} {p.name}</option>
-                ))}
+                {others.map((p) => (<option key={p.id} value={p.id}>{p.avatar} {p.name}</option>))}
               </select>
             </label>
-
             <label className="field">
               <span>⚔️ Creo que mi rival es…</span>
               <select className="select" value={rival} onChange={(e) => setRival(e.target.value)}>
                 <option value="">Elegí…</option>
-                {others.map((p) => (
-                  <option key={p.id} value={p.id}>{p.avatar} {p.name}</option>
-                ))}
+                {others.map((p) => (<option key={p.id} value={p.id}>{p.avatar} {p.name}</option>))}
               </select>
             </label>
-
             {error && <p className="error">{error}</p>}
-
             <button className="btn primary" onClick={handleConfirm} disabled={busy}>
               {busy ? 'Confirmando…' : '🔒 Confirmar mis sospechas'}
             </button>
