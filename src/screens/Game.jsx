@@ -16,6 +16,7 @@ import { rewardWithEvent, isFreeSwap } from '../data/sidequests.js';
 import { useCountUp, useOnIncrease, vibrate } from '../hooks/useGameFeel.js';
 import { useGameData } from '../hooks/useGameData.js';
 import { useToasts } from '../hooks/useToasts.js';
+import { useRealm } from '../hooks/useRealm.js';
 
 import QuestCard from '../components/game/QuestCard.jsx';
 import GoldenCard from '../components/game/GoldenCard.jsx';
@@ -53,6 +54,9 @@ export default function Game({ session, room }) {
   const activeEvent = room?.activeEvent || null;
   const autoEvents = room?.autoEvents;
   const swapFree = isFreeSwap(activeEvent);
+
+  // En la pestaña de La Trama, toda la pantalla pasa a La Cofradía.
+  useRealm(tab === 'trama' ? 'cofradia' : 'tablon');
 
   useEffect(() => {
     if (!photoMode) return;
@@ -211,27 +215,56 @@ export default function Game({ session, room }) {
   const rank = players.findIndex((p) => p.id === playerId) + 1;
   const canAffordEncargo = (me.prestige || 0) >= ENCARGO_COST;
   const toNextGolden = GOLDEN_THRESHOLD - ((me.completed || 0) % GOLDEN_THRESHOLD);
+  const xpFilled = GOLDEN_THRESHOLD - toNextGolden;
   const swapLabel = swapFree ? '🔄 Cambiar (gratis)' : '🔄 Cambiar';
   const swapTitle = swapFree ? 'Gratis con Reparto libre' : `Cuesta ${SWAP_COST} ✨`;
   const completeLabel = photoMode ? '📸 Con foto' : witnessMode ? '👀 Reclamar' : '✅ Completar';
 
   return (
     <div className="screen">
-      <header className="topbar">
-        <div className="me-badge">
-          <span className="avatar">{me.avatar}</span>
-          <div>
-            <strong>{me.name}</strong>
-            <span className="muted small"> · #{rank} de {players.length}</span>
+      <header className="topbar hud">
+        <div className="hud-row">
+          <div className="me-badge">
+            <span className="avatar-frame" style={{ '--pc': me.color }}>
+              <span className="avatar">{me.avatar}</span>
+            </span>
+            <div className="me-info">
+              <strong className="me-name">{me.name}</strong>
+              <span className="hud-rank">Puesto {rank} de {players.length}</span>
+            </div>
+          </div>
+          <div className="prestige">
+            <span className="hud-label">Prestigio</span>
+            <strong className="coin-count" key={me.prestige || 0}>{shownPrestige} ✨</strong>
+            <div className="float-layer">
+              {floats.map((f) => (<span key={f.id} className={`float-num float-${f.kind}`}>{f.text} ✨</span>))}
+            </div>
           </div>
         </div>
-        <div className="prestige">
-          <span className="muted small">Prestigio</span>
-          <strong>{shownPrestige} ✨</strong>
-          <div className="float-layer">
-            {floats.map((f) => (<span key={f.id} className={`float-num float-${f.kind}`}>{f.text} ✨</span>))}
+        {me.goldenQuest ? (
+          <div className="xp ready">
+            <span className="xp-label">✦ ¡Dorada en juego!</span>
+            <div className="xp-track" aria-hidden="true">
+              {Array.from({ length: GOLDEN_THRESHOLD }, (_, i) => <span key={i} className="xp-seg on" />)}
+            </div>
           </div>
-        </div>
+        ) : (
+          <div
+            className="xp"
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={GOLDEN_THRESHOLD}
+            aria-valuenow={xpFilled}
+            aria-label={`Faltan ${toNextGolden} misiones para la Dorada`}
+          >
+            <span className="xp-label">Dorada en {toNextGolden}</span>
+            <div className="xp-track">
+              {Array.from({ length: GOLDEN_THRESHOLD }, (_, i) => (
+                <span key={i} className={`xp-seg ${i < xpFilled ? 'on' : ''}`} />
+              ))}
+            </div>
+          </div>
+        )}
       </header>
 
       {activeEvent && <EventBanner event={activeEvent} isHost={isHost} onClear={() => clearEvent(code)} />}
@@ -249,8 +282,8 @@ export default function Game({ session, room }) {
       <nav className="tabs">
         <button className={tab === 'quests' ? 'on' : ''} onClick={() => setTab('quests')}>Misiones</button>
         <button className={tab === 'ranking' ? 'on' : ''} onClick={() => setTab('ranking')}>Ranking</button>
-        {tramaOn && <button className={tab === 'trama' ? 'on' : ''} onClick={() => setTab('trama')}>🕵️ La Trama</button>}
-        {photoMode && <button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>📸 Galería</button>}
+        {tramaOn && <button className={`tab-trama ${tab === 'trama' ? 'on' : ''}`} onClick={() => setTab('trama')}>🕯️ La Trama</button>}
+        {photoMode && <button className={tab === 'gallery' ? 'on' : ''} onClick={() => setTab('gallery')}>📸 Fotos</button>}
       </nav>
 
       {tab === 'quests' && (
@@ -264,12 +297,9 @@ export default function Game({ session, room }) {
             <QuestCard key={q.id} quest={q} index={idx} activeEvent={activeEvent}
               waiting={pendingQuestIds.includes(q.id)} completeLabel={completeLabel}
               swapLabel={swapLabel} swapTitle={swapTitle}
+              stampOnComplete={!photoMode && !witnessMode}
               onComplete={handleComplete} onSwap={handleSwap} />
           ))}
-
-          {!me.goldenQuest && (
-            <p className="golden-hint">✨ Faltan {toNextGolden} misión{toNextGolden === 1 ? '' : 'es'} para desbloquear una Dorada</p>
-          )}
 
           <button className="btn ghost send-encargo" onClick={() => setEncOpen(true)}
             disabled={!canAffordEncargo} title={canAffordEncargo ? '' : `Necesitás ${ENCARGO_COST} ✨`}>

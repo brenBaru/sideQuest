@@ -74,8 +74,8 @@ export default function Lobby({ session, room, onLeave }) {
       </header>
 
       <div className="lobby-hero">
-        <h2>Sala de espera</h2>
-        <p className="muted">Compartí el código <strong>{session.code}</strong> para que se sumen desde el celu.</p>
+        <h2>La taberna</h2>
+        <p className="muted">Mientras llega la gente, compartí el código <strong>{session.code}</strong> para que se sumen desde el celu.</p>
         <div className="lobby-pills">
           <span className="pill">{isRemote ? '🌐 A distancia' : '🏠 Presencial'}</span>
           <span className="pill">{validationLabel(room?.validationMode)}</span>
@@ -83,9 +83,10 @@ export default function Lobby({ session, room, onLeave }) {
         <div><button className="btn link" onClick={() => setShowHowTo(true)}>❓ ¿Cómo se juega?</button></div>
       </div>
 
+      <p className="party-title">Tu grupo · {players.length}</p>
       <div className="player-grid">
-        {players.map((p) => (
-          <div className="player-chip" key={p.id} style={{ borderColor: p.color }}>
+        {players.map((p, i) => (
+          <div className="player-chip" key={p.id} style={{ '--pc': p.color, animationDelay: `${i * 60}ms` }}>
             <span className="avatar">{p.avatar}</span>
             <span className="pname">
               {p.name}{p.isHost ? ' 👑' : ''}{p.id === session.playerId ? ' (vos)' : ''}
@@ -95,11 +96,11 @@ export default function Lobby({ session, room, onLeave }) {
       </div>
 
       {/* 🕵️ Pista de la Trama: pregunta (host) + respuesta (todos) */}
-      <div className="card stack">
+      <div className="card stack cofradia-card">
         <div>
-          <h3 style={{ marginBottom: 4 }}>🕵️ Pista del rival (opcional)</h3>
+          <h3 style={{ marginBottom: 4 }}>🕯️ Pista del rival</h3>
           <p className="muted small">
-            El anfitrión hace una pregunta y todos responden. Cada jugador recibirá la respuesta de su rival como pista.
+            Opcional. El anfitrión hace una pregunta y todos responden en secreto. Cada jugador recibirá la respuesta de su rival como pista.
           </p>
         </div>
 
@@ -137,8 +138,8 @@ export default function Lobby({ session, room, onLeave }) {
       {/* ✍️ Misiones custom */}
       <div className="card stack">
         <div>
-          <h3 style={{ marginBottom: 4 }}>✍️ Sumá tus propias sidequests</h3>
-          <p className="muted small">Cualquiera puede cargar misiones para <strong>esta noche</strong>. Se mezclan con las del juego.</p>
+          <h3 style={{ marginBottom: 4 }}>✍️ Clavá tus propios carteles</h3>
+          <p className="muted small">Cualquiera puede sumar sidequests para <strong>esta noche</strong>. Se mezclan con las del juego.</p>
         </div>
 
         <div className="field">
@@ -217,7 +218,7 @@ export default function Lobby({ session, room, onLeave }) {
             {!canStart && <p className="muted small">Necesitás al menos 3 jugadores para arrancar.</p>}
           </>
         ) : (
-          <p className="muted center-text">Esperando a que el anfitrión inicie la partida… ⏳</p>
+          <p className="muted center-text waiting-host">Esperando a que el anfitrión inicie la partida…</p>
         )}
       </div>
 

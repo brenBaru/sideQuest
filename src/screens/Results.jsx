@@ -4,6 +4,8 @@
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
 import { subscribePlayers, subscribeEvidence, purgeEvidence } from '../lib/roomService.js';
+import { useRealm } from '../hooks/useRealm.js';
+import Ranking from '../components/game/Ranking.jsx';
 
 export default function Results({ session, room, onLeave }) {
   const [players, setPlayers] = useState([]);
@@ -61,6 +63,9 @@ export default function Results({ session, room, onLeave }) {
   const startStep = tramaOn ? 0 : FINAL;
   useEffect(() => { setStep(startStep); }, [startStep]);
 
+  // Los actos de La Trama se viven en La Cofradía; el resultado final, en el tablón.
+  useRealm(tramaOn && step < FINAL ? 'cofradia' : 'tablon');
+
   function next() { setFlipped(false); setStep((s) => s + 1); }
   function openProfile(id) { setProfileId(id); setSelectedEv(null); }
   function closeProfile() { setProfileId(null); setSelectedEv(null); }
@@ -72,23 +77,35 @@ export default function Results({ session, room, onLeave }) {
     onLeave();
   }
 
-  function FlipCard({ kind, teaser, person, children }) {
+  // Carta de tarot: el dorso con el ojo de La Cofradía y, al tocarla, la persona.
+  function FlipCard({ kind, numeral, arcana, teaser, person, children }) {
     return (
-      <div className={`flip ${flipped ? 'is-flipped' : ''}`} onClick={() => setFlipped(true)}>
+      <div
+        className={`flip ${flipped ? 'is-flipped' : ''}`}
+        onClick={() => setFlipped(true)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlipped(true); } }}
+        role="button"
+        tabIndex={0}
+        aria-label={flipped ? `${arcana}: ${person?.name || ''}` : 'Dar vuelta la carta'}
+      >
         <div className="flip-inner">
           <div className={`flip-face flip-back ${kind}`}>
-            <span className="flip-q">?</span>
+            <span className="tarot-sigil" aria-hidden="true" />
             <p className="flip-teaser">{teaser}</p>
             <span className="flip-hint">Tocá para revelar</span>
           </div>
           <div className={`flip-face flip-front ${kind}`}>
-            {person && (
-              <div className="trama-person">
-                <span className="avatar big">{person.avatar}</span>
-                <strong>{person.name}</strong>
-              </div>
-            )}
-            {children}
+            <span className="tarot-numeral">{numeral}</span>
+            <div className="tarot-body">
+              {person && (
+                <div className="trama-person">
+                  <span className="avatar big">{person.avatar}</span>
+                  <strong>{person.name}</strong>
+                </div>
+              )}
+              {children}
+            </div>
+            <span className="tarot-plate">{arcana}</span>
           </div>
         </div>
       </div>
@@ -98,7 +115,7 @@ export default function Results({ session, room, onLeave }) {
   // ============ ACTOS DE LA TRAMA ============
   if (tramaOn && step < FINAL) {
     return (
-      <div className="screen center">
+      <div className="screen center cofradia">
         <div className="results reveal">
           <div className="reveal-progress">
             {[0, 1, 2, 3].map((i) => (
@@ -108,20 +125,20 @@ export default function Results({ session, room, onLeave }) {
 
           {step === 0 && (
             <div className="reveal-act">
-              <span className="reveal-emoji">🎭</span>
+              <div className="candles" aria-hidden="true"><i /><i /><i /></div>
               <h1>La noche terminó</h1>
-              <p className="muted">Las máscaras están por caer… Es hora de revelar La Trama.</p>
+              <p className="muted">La Cofradía se reúne a la luz de las velas. Es hora de dar vuelta las cartas.</p>
               <button className="btn primary big" onClick={next}>Revelar mi Trama →</button>
             </div>
           )}
 
           {step === 1 && (
             <div className="reveal-act">
-              <h2 className="reveal-title">🤝 Tu aliado secreto</h2>
+              <h2 className="reveal-title">Tu aliado secreto</h2>
               <p className="muted small">Alguien te estuvo ayudando toda la noche sin que lo supieras…</p>
-              <FlipCard kind="ally" teaser="¿Quién te sumaba puntos en secreto?" person={myAlly}>
+              <FlipCard kind="ally" numeral="I" arcana="El Aliado" teaser="¿Quién te sumaba puntos en secreto?" person={myAlly}>
                 <p className="muted small">
-                  Te dio <strong className="ember">+{me?.allyBonus || 0} ✨</strong> a lo largo de la noche. 💜
+                  Te dio <strong className="ember">+{me?.allyBonus || 0} ✨</strong> a lo largo de la noche.
                 </p>
                 {me?.guessLocked && (
                   <p className="guess-verdict">{me.guessAllyCorrect ? '🎯 ¡Lo adivinaste!' : '❌ No lo adivinaste'}</p>
@@ -133,10 +150,10 @@ export default function Results({ session, room, onLeave }) {
 
           {step === 2 && (
             <div className="reveal-act">
-              <h2 className="reveal-title">😇 Tu protegido</h2>
+              <h2 className="reveal-title">Tu protegido</h2>
               <p className="muted small">Y vos, sin saberlo, fuiste el aliado secreto de…</p>
               {iHelped ? (
-                <FlipCard kind="helped" teaser="¿A quién ayudabas sin saberlo?" person={iHelped}>
+                <FlipCard kind="helped" numeral="II" arcana="El Protegido" teaser="¿A quién ayudabas sin saberlo?" person={iHelped}>
                   <p className="muted small">
                     Le regalaste <strong className="ember">+{iHelped.allyBonus || 0} ✨</strong> durante la noche.
                   </p>
@@ -150,9 +167,9 @@ export default function Results({ session, room, onLeave }) {
 
           {step === 3 && (
             <div className="reveal-act">
-              <h2 className="reveal-title">⚔️ Tu rival oculto</h2>
+              <h2 className="reveal-title">Tu rival oculto</h2>
               <p className="muted small">Pero alguien quería superarte en las sombras…</p>
-              <FlipCard kind={`rival ${beatRival ? 'win' : 'lose'}`} teaser="¿Quién era tu rival secreto?" person={myRival}>
+              <FlipCard kind={`rival ${beatRival ? 'win' : 'lose'}`} numeral="III" arcana="El Rival" teaser="¿Quién era tu rival secreto?" person={myRival}>
                 <p className="verdict">
                   {beatRival
                     ? `🔥 ¡Lo superaste! ${me.prestige} vs ${myRival.prestige} ✨`
@@ -192,24 +209,11 @@ export default function Results({ session, room, onLeave }) {
         )}
 
         <h3 className="section-title">Ranking final</h3>
-        <div className="ranking">
-          {players.map((p, i) => (
-            <div
-              className={`rank-row ${p.id === session.playerId ? 'is-me' : ''}`}
-              key={p.id}
-              style={{ animationDelay: `${i * 90}ms` }}
-            >
-              <span className="rank-pos">{i + 1}</span>
-              <span className="avatar">{p.avatar}</span>
-              <span className="pname">{p.name}</span>
-              <span className="rank-prestige">{p.prestige} ✨</span>
-            </div>
-          ))}
-        </div>
+        <Ranking players={players} meId={session.playerId} />
 
         {/* 🎯 Tu adivinanza de La Trama */}
         {tramaOn && me?.guessLocked && (
-          <div className="card guess-card">
+          <div className="card cofradia-card guess-card">
             <h3 className="section-title" style={{ marginBottom: 6 }}>🎯 Tus sospechas</h3>
             <p>🤝 Aliado: {me.guessAllyCorrect ? '✅ acertaste' : '❌ fallaste'}</p>
             <p>⚔️ Rival: {me.guessRivalCorrect ? '✅ acertaste' : '❌ fallaste'}</p>
@@ -222,11 +226,11 @@ export default function Results({ session, room, onLeave }) {
         {/* Trama completa (opcional) */}
         {tramaOn && (
           <>
-            <button className="btn ghost" onClick={() => setShowTrama((v) => !v)}>
-              {showTrama ? 'Ocultar la Trama completa' : '🗺️ Ver la Trama completa'}
+            <button className="btn btn-cofradia" onClick={() => setShowTrama((v) => !v)}>
+              {showTrama ? 'Ocultar la Trama completa' : '🕯️ Ver la Trama completa'}
             </button>
             {showTrama && (
-              <div className="card trama-full">
+              <div className="card cofradia-card trama-full">
                 <h4 className="section-title">Quién apuntaba a quién</h4>
                 {players.map((p) => (
                   <div className="trama-row" key={p.id}>

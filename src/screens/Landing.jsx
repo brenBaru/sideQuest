@@ -7,6 +7,7 @@ import { createRoom, joinRoom } from '../lib/roomService.js';
 import { AVATARS } from '../lib/helpers.js';
 import HowToPlay from '../components/HowToPlay.jsx';
 import BrandMark from '../components/BrandMark.jsx';
+import { useInstall } from '../lib/pwa.js';
 
 export default function Landing({ onJoined }) {
   const [mode, setMode] = useState(null); // null | 'create' | 'join'
@@ -18,6 +19,8 @@ export default function Landing({ onJoined }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showHowTo, setShowHowTo] = useState(false);
+  const [showIOS, setShowIOS] = useState(false);
+  const install = useInstall();
 
   // Al cambiar de modo, reseteamos la validación a "confianza" para no
   // quedar en una combinación inválida (ej: testigo en modo a distancia).
@@ -85,17 +88,31 @@ export default function Landing({ onJoined }) {
   return (
     <div className="screen center landing">
       <div className="hero">
-        <BrandMark size={128} />
+        <BrandMark size={120} />
         <h1 className="logo">SIDEQUEST</h1>
-        <p className="tagline">El juego secreto de la noche 🎮</p>
+        <p className="kicker">— Tablón de misiones secretas —</p>
+        <p className="tagline">El juego escondido dentro de tu game night</p>
       </div>
 
       {!mode && (
-        <div className="card stack">
-          <button className="btn primary big" onClick={() => setMode('create')}>Crear sala</button>
-          <button className="btn ghost big" onClick={() => setMode('join')}>Unirme con código</button>
+        <nav className="card stack menu" aria-label="Menú principal">
+          <button className="btn primary big menu-btn" onClick={() => setMode('create')}>Crear sala</button>
+          <button className="btn ghost big menu-btn" onClick={() => setMode('join')}>Unirme con código</button>
           <button className="btn link" onClick={() => setShowHowTo(true)}>❓ ¿Cómo se juega?</button>
-        </div>
+          {install.canPrompt && (
+            <button className="btn link" onClick={install.prompt}>📲 Instalar la app</button>
+          )}
+          {!install.canPrompt && install.showIOSHelp && (
+            <>
+              <button className="btn link" onClick={() => setShowIOS((v) => !v)}>📲 Instalar en el iPhone</button>
+              {showIOS && (
+                <p className="install-hint">
+                  En Safari tocá <strong>Compartir</strong> y después <strong>Agregar a inicio</strong>.
+                </p>
+              )}
+            </>
+          )}
+        </nav>
       )}
 
       {mode === 'create' && (

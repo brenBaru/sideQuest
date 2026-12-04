@@ -37,11 +37,17 @@ export default function TramaGuess({ code, me, others, question, onSubmit }) {
   }
 
   return (
-    <div className="trama-tab">
+    <div className="trama-tab cofradia">
+      <div className="trama-intro">
+        <div className="candles" aria-hidden="true"><i /><i /><i /></div>
+        <h2>La Cofradía</h2>
+        <p className="muted">Lo que se dice acá, queda entre vos y las velas.</p>
+      </div>
+
       {/* Pista del rival */}
       {me.rivalClue ? (
         <div className="card clue-card">
-          <p className="clue-line">🔍 <strong>Pista sobre tu rival</strong></p>
+          <p className="clue-line"><strong>Un susurro sobre tu rival</strong></p>
           {question ? <p className="muted small">{question}</p> : null}
           <p className="clue-answer">“{me.rivalClue}”</p>
         </div>
@@ -56,7 +62,7 @@ export default function TramaGuess({ code, me, others, question, onSubmit }) {
       {/* Bloc de notas */}
       <div className="card stack">
         <div>
-          <h3 style={{ marginBottom: 4 }}>🕵️ Tus sospechas</h3>
+          <h3 style={{ marginBottom: 4 }}>Tus sospechas</h3>
           <p className="muted small">Anotá pistas: quién te habla mucho, quién parece ayudarte… Solo lo ves vos.</p>
         </div>
         <textarea
@@ -71,7 +77,7 @@ export default function TramaGuess({ code, me, others, question, onSubmit }) {
       {/* Adivinanza */}
       <div className="card stack">
         <div>
-          <h3 style={{ marginBottom: 4 }}>🎯 Adiviná La Trama</h3>
+          <h3 style={{ marginBottom: 4 }}>Revelá La Trama</h3>
           <p className="muted small">
             Si acertás, ganás puntos extra: +{GUESS_ALLY_BONUS} por tu aliado y +{GUESS_RIVAL_BONUS} por tu rival.
             Se revela al final. Se confirma una sola vez.
@@ -80,7 +86,7 @@ export default function TramaGuess({ code, me, others, question, onSubmit }) {
 
         {locked ? (
           <div className="guess-locked">
-            <p>🔒 Sospechas confirmadas:</p>
+            <p>🔒 Sospechas selladas</p>
             <p className="muted small">🤝 Aliado: <strong>{nameOf(me.guessAllyId)}</strong></p>
             <p className="muted small">⚔️ Rival: <strong>{nameOf(me.guessRivalId)}</strong></p>
             <p className="muted small">El resultado se revela al terminar la noche. 👀</p>

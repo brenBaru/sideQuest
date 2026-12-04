@@ -8,9 +8,32 @@
 //   - o esperando a que se cierre solo (lo maneja el padre).
 //  Así nunca bloquea el uso de la app.
 // ============================================================
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+
+const reduceMotion = () =>
+  typeof window !== 'undefined' &&
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+// Efecto máquina de escribir de los RPG: devuelve cuántos caracteres mostrar.
+function useTypewriter(chars, speedMs = 22) {
+  const [shown, setShown] = useState(() => (reduceMotion() ? chars.length : 0));
+  useEffect(() => {
+    if (reduceMotion()) { setShown(chars.length); return; }
+    setShown(0);
+    let i = 0;
+    const t = setInterval(() => {
+      i += 1;
+      setShown(i);
+      if (i >= chars.length) clearInterval(t);
+    }, speedMs);
+    return () => clearInterval(t);
+  }, [chars.length, chars.join('')]);
+  return shown;
+}
 
 export default function Toast({ text, onClick }) {
+  const chars = Array.from(text || ''); // Array.from respeta los emojis
+  const shown = useTypewriter(chars);
   const [drag, setDrag] = useState({ x: 0, y: 0 });
   const [leaving, setLeaving] = useState(false);
   const start = useRef(null);
@@ -51,7 +74,7 @@ export default function Toast({ text, onClick }) {
 
   return (
     <div
-      className={`toast ${leaving ? 'toast-leaving' : ''}`}
+      className={`dialog toast ${leaving ? 'toast-leaving' : ''}`}
       style={style}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -59,7 +82,11 @@ export default function Toast({ text, onClick }) {
       onPointerCancel={onPointerUp}
       role="status"
     >
-      <span className="toast-text">{text}</span>
+      <span className="sr-only">{text}</span>
+      <span className="toast-text" aria-hidden="true">
+        {chars.slice(0, shown).join('')}
+        <span className="toast-rest">{chars.slice(shown).join('')}</span>
+      </span>
       <button
         className="toast-close"
         aria-label="Cerrar aviso"
@@ -68,6 +95,7 @@ export default function Toast({ text, onClick }) {
         ✕
       </button>
       <span className="toast-hint">Deslizá para cerrar</span>
+      {shown >= chars.length && <span className="dialog-caret" aria-hidden="true">▼</span>}
     </div>
   );
 }

@@ -23,8 +23,8 @@ export const AVATARS = [
   '🐲', '🦂', '🍷', '🔥', '⭐', '🎭', '🧙', '🥷',
 ];
 
-// Colores cálidos (bordó / carmesí / brasa / dorado) para el borde del avatar.
-const COLORS = ['#c1122f', '#e11d3a', '#8e1d2d', '#6a0f1f', '#ff5a4d', '#d4a24e', '#a52846', '#ff8f86'];
+// Colores de "party" de RPG retro para el marco pixelado del avatar.
+const COLORS = ['#ffd23f', '#ff6b5e', '#5fc84d', '#6c8cff', '#f6a5c0', '#57d6c4', '#f7a23d', '#c3b5d6'];
 
 export function avatarFor(index) {
   return AVATARS[index % AVATARS.length];

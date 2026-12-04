@@ -10,7 +10,7 @@ import { useState } from 'react';
 
 const SLIDES = [
   {
-    emoji: '🎮',
+    emoji: '❗',
     title: '¿Qué es Sidequest?',
     body:
       'Un juego secreto que corre TODA la noche mientras juegan a sus juegos de siempre (Uno, Codenames, etc.). ' +
@@ -25,8 +25,8 @@ const SLIDES = [
       'Gana quien más junte al final de la noche.',
   },
   {
-    emoji: '🕵️',
-    title: 'La Trama (el secreto)',
+    emoji: '🕯️',
+    title: 'La Trama (la Cofradía)',
     body:
       'Al empezar, la app te asigna en secreto un ALIADO y un RIVAL. Cuando tu aliado cumple misiones, ' +
       'vos ganás puntos sin saber quién es. ¡Prestá atención para adivinarlo! Al final se revela todo: ' +
